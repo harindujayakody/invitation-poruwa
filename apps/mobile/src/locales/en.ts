@@ -263,6 +263,7 @@ const en = {
     photosWaiting: 'Waiting for {{name}} to share photos.',
     photosClosed: 'Photos stay hidden until you both share.',
   },
+  menu: { open: 'Open menu', close: 'Close menu' },
   tabs: {
     browse: 'Browse',
     messages: 'Messages',

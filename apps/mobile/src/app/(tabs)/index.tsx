@@ -2,6 +2,7 @@ import { Chip } from '@/components/chip';
 import { LockedPhoto } from '@/components/locked-photo';
 import { PressableScale } from '@/components/pressable-scale';
 import { ProfileRow } from '@/components/profile-row';
+import { MenuButton } from '@/components/mobile-menu';
 import { Screen } from '@/components/screen';
 import { VerifiedBadges } from '@/components/verified-badges';
 import { Button } from '@/components/ui/button';
@@ -192,8 +193,11 @@ export default function BrowseScreen() {
   return (
     // Browse is a board of cards, so it gets more width than the reading pages.
     <Screen className="max-w-6xl">
-      <View className="flex-row items-center justify-between pt-2">
-        <Text variant="h2">{t('ads.title')}</Text>
+      <View className="flex-row items-center gap-1 pt-2">
+        <MenuButton />
+        <Text variant="h2" className="flex-1">
+          {t('ads.title')}
+        </Text>
         <Pressable
           onPress={() => setOpen((o) => !o)}
           accessibilityRole="button"

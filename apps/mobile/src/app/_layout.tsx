@@ -10,6 +10,7 @@ import { screen } from '@/lib/analytics';
 import { authClient } from '@/lib/auth';
 import { registerForPush, useNotificationLinks } from '@/lib/notifications';
 import { NAV_THEME } from '@/lib/theme';
+import { MenuProvider } from '@/components/mobile-menu';
 import { SideNav } from '@/components/tab-bar';
 import { PortalHost } from '@rn-primitives/portal';
 import { useFonts } from 'expo-font';
@@ -59,6 +60,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={NAV_THEME[scheme]}>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+        <MenuProvider>
         <View className="flex-1 flex-row bg-background">
         {wide && <SideNav />}
         <View className="flex-1">
@@ -82,6 +84,7 @@ export default function RootLayout() {
         </Stack>
         </View>
         </View>
+        </MenuProvider>
         <PortalHost />
       </ThemeProvider>
     </GestureHandlerRootView>
