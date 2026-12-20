@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import type { Db } from './db';
 import { block, profile, report } from './db/schema';
-import type { Env } from './people';
+import type { Env } from './ads';
 
 const blockInput = z.object({ profileId: z.string().min(1).max(64) });
 

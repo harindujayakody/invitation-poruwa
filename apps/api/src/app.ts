@@ -1,29 +1,27 @@
 import { CONSENT_VERSION, consentInput } from '@suba/shared';
-import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 
-import type { Auth } from './auth';
+import { googleConfigured, type Auth } from './auth';
 import type { Db } from './db';
 import {
   block,
   consent,
-  interest,
   kycCheck,
   message,
   paymentOrder,
   profile,
   profilePrompt,
-  profileView,
   report,
   savedSearch,
   subscription,
   user,
 } from './db/schema';
 import { billingRoutes } from './billing';
-import { chatRoutes, interestRoutes } from './connections';
+import { adRoutes, savedSearchRoutes } from './ads';
+import { chatRoutes } from './chats';
 import { kycRoutes, moderationRoutes } from './moderation';
-import { peopleRoutes } from './people';
 import { profileRoutes } from './profiles';
 import { blockRoutes, reportRoutes } from './safety';
 
@@ -40,6 +38,8 @@ export function createApp(auth: Auth, db: Db) {
   );
 
   app.get('/health', (c) => c.json({ ok: true }));
+  // Which sign-in methods the app should offer.
+  app.get('/api/auth-options', (c) => c.json({ google: googleConfigured() }));
   app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
 
   app.use('/api/*', async (c, next) => {
@@ -77,7 +77,7 @@ export function createApp(auth: Auth, db: Db) {
     const profiles = await db
       .select()
       .from(profile)
-      .where(or(eq(profile.userId, me.id), eq(profile.createdBy, me.id)));
+      .where(eq(profile.userId, me.id));
     const ids = profiles.map((p) => p.id);
     const own = profiles.find((p) => p.userId === me.id)?.id;
     const mine = <T>(rows: Promise<T[]>) => (ids.length ? rows : Promise.resolve([] as T[]));
@@ -90,13 +90,11 @@ export function createApp(auth: Auth, db: Db) {
       prompts: await mine(db.select().from(profilePrompt).where(inArray(profilePrompt.profileId, ids))),
       idChecks: await db.select({ provider: kycCheck.provider, result: kycCheck.result, checkedAt: kycCheck.checkedAt }).from(kycCheck).where(eq(kycCheck.userId, me.id)),
       savedSearches: await db.select().from(savedSearch).where(eq(savedSearch.userId, me.id)),
-      interests: own ? await db.select().from(interest).where(or(eq(interest.fromProfileId, own), eq(interest.toProfileId, own))) : [],
       messagesSent: own ? await db.select().from(message).where(eq(message.senderProfileId, own)) : [],
       blocks: own ? await db.select().from(block).where(eq(block.blockerId, own)) : [],
       reportsMade: own
         ? await db.select({ profileId: report.profileId, reason: report.reason, details: report.details, createdAt: report.createdAt }).from(report).where(eq(report.reporterProfileId, own))
         : [],
-      profilesViewed: own ? await db.select().from(profileView).where(eq(profileView.viewerProfileId, own)) : [],
       subscriptions: await db.select().from(subscription).where(eq(subscription.userId, me.id)),
       payments: await db.select().from(paymentOrder).where(eq(paymentOrder.userId, me.id)),
     });
@@ -107,11 +105,6 @@ export function createApp(auth: Auth, db: Db) {
     const me = c.get('user');
     if (!me) return c.json({ error: 'unauthorized' }, 401);
     if (me.role === 'moderator' || me.role === 'admin') return c.json({ error: 'staff_account' }, 409);
-    // Profiles I made for family members who have since confirmed them stay theirs.
-    await db
-      .update(profile)
-      .set({ createdBy: sql`${profile.userId}` })
-      .where(and(eq(profile.createdBy, me.id), isNotNull(profile.userId), ne(profile.userId, me.id)));
     await db.delete(user).where(eq(user.id, me.id));
     return c.json({ deleted: true });
   });
@@ -119,8 +112,8 @@ export function createApp(auth: Auth, db: Db) {
   app.route('/api/profiles', profileRoutes(db));
   app.route('/api/moderation', moderationRoutes(db));
   app.route('/api/kyc', kycRoutes(db));
-  app.route('/api/people', peopleRoutes(db));
-  app.route('/api/interests', interestRoutes(db));
+  app.route('/api/ads', adRoutes(db));
+  app.route('/api/searches', savedSearchRoutes(db));
   app.route('/api/chats', chatRoutes(db));
   app.route('/api/reports', reportRoutes(db));
   app.route('/api/blocks', blockRoutes(db));

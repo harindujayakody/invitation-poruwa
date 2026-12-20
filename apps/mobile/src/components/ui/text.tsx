@@ -85,7 +85,8 @@ function Text({
   return (
     <Component
       className={classes}
-      style={[scriptStyle, style]}
+      // A style array on every render makes NativeWind on web keep the previous classes (labels kept old colours).
+      style={scriptStyle ? [scriptStyle, style] : style}
       role={variant ? ROLE[variant] : undefined}
       aria-level={variant ? ARIA_LEVEL[variant] : undefined}
       {...props}

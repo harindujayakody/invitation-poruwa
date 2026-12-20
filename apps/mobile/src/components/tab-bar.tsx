@@ -1,10 +1,10 @@
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
-import type { Counts } from '@/lib/people';
+import { authClient } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { Heart, House, MessageCircle, Search, UserRound, type LucideIcon } from 'lucide-react-native';
+import { MessageCircle, Search, UserRound, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -21,25 +21,24 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export const TABS: Record<string, { icon: LucideIcon; label: string }> = {
-  index: { icon: House, label: 'tabs.home' },
-  search: { icon: Search, label: 'tabs.search' },
-  interests: { icon: Heart, label: 'tabs.interests' },
+  index: { icon: Search, label: 'tabs.browse' },
   messages: { icon: MessageCircle, label: 'tabs.messages' },
   profile: { icon: UserRound, label: 'tabs.profile' },
 };
 
 const spring = { damping: 18, stiffness: 240 };
 
-// Interests waiting and unread messages, refreshed on every tab switch and each minute. Zero until the profile is live.
-function useCounts(tabIndex: number) {
-  const [counts, setCounts] = React.useState<Counts>({ interests: 0, messages: 0 });
+// Unread messages, refreshed on every tab switch and each minute. Zero for guests and until the profile is live.
+function useUnread(tabIndex: number, signedIn: boolean) {
+  const [unread, setUnread] = React.useState(0);
   React.useEffect(() => {
-    const load = () => api<Counts>('/interests/counts').then(setCounts, () => setCounts({ interests: 0, messages: 0 }));
+    if (!signedIn) return;
+    const load = () => api<{ messages: number }>('/chats/unread').then((r) => setUnread(r.messages), () => setUnread(0));
     load();
     const timer = setInterval(load, 60_000);
     return () => clearInterval(timer);
-  }, [tabIndex]);
-  return counts;
+  }, [tabIndex, signedIn]);
+  return signedIn ? unread : 0;
 }
 
 function TabItem({
@@ -115,13 +114,14 @@ function TabItem({
 // Floating pill bar on phones; a side rail on tablets and desktop.
 export function TabBar({ state, navigateToTab, vertical }: BottomTabBarProps & { vertical: boolean }) {
   const insets = useSafeAreaInsets();
-  const counts = useCounts(state.index);
+  const { data: session } = authClient.useSession();
+  const unread = useUnread(state.index, !!session);
   const items = state.routes.map((route, i) => {
     const focused = state.index === i;
     const onPress = () => {
       if (!focused) navigateToTab(route.key);
     };
-    return <TabItem key={route.key} routeKey={route.key} name={route.name} focused={focused} onPress={onPress} vertical={vertical} badge={counts[route.name as keyof Counts] ?? 0} />;
+    return <TabItem key={route.key} routeKey={route.key} name={route.name} focused={focused} onPress={onPress} vertical={vertical} badge={route.name === 'messages' ? unread : 0} />;
   });
 
   if (vertical) {

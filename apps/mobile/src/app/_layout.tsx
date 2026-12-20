@@ -49,19 +49,19 @@ export default function RootLayout() {
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         {/* Global push transition for every stack page; pages also fade up on enter (see Screen). */}
         <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right', gestureEnabled: true }}>
+          {/* Guests can browse ads and read the legal pages; everything else needs an account. */}
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="profile/[id]" />
           <Stack.Protected guard={!!session}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="profile/[id]" />
             <Stack.Screen name="chat/[id]" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="profile-edit" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="moderation" />
             <Stack.Screen name="report/[id]" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="blocked" />
             <Stack.Screen name="plans" />
-            <Stack.Screen name="viewers" />
           </Stack.Protected>
           <Stack.Protected guard={!session}>
-            <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
+            <Stack.Screen name="sign-in" options={{ animation: 'slide_from_bottom' }} />
           </Stack.Protected>
           <Stack.Screen name="legal/[doc]" />
         </Stack>

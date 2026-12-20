@@ -1,4 +1,4 @@
-import { checkoutInput, PAID_PLANS, PLAN_FEATURES, WEB_PRICES_LKR, type PaidPlan, type Plan } from '@suba/shared';
+import { canPost, CHATS_PER_DAY, checkoutInput, PAID_PLANS, PLANS, WEB_PRICES_LKR, type PaidPlan, type Plan } from '@suba/shared';
 import { createHash } from 'node:crypto';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -9,7 +9,7 @@ import { paymentOrder, profile, subscription } from './db/schema';
 type Env = { Variables: { user: { id: string; phoneNumber?: string | null } | null } };
 
 const md5 = (s: string) => createHash('md5').update(s).digest('hex').toUpperCase();
-const rank = (p: Plan) => ['free', 'gold', 'platinum'].indexOf(p);
+const rank = (p: Plan) => PLANS.indexOf(p);
 
 // The best plan a member has paid time on right now.
 export async function planOf(db: Db, userId: string): Promise<{ plan: Plan; endsAt: Date | null }> {
@@ -58,7 +58,7 @@ export function billingRoutes(db: Db) {
     const me = c.get('user');
     if (!me) return c.json({ error: 'unauthorized' }, 401);
     const { plan, endsAt } = await planOf(db, me.id);
-    return c.json({ plan, endsAt, features: PLAN_FEATURES[plan], webPayments: !!payhere() });
+    return c.json({ plan, endsAt, chatsPerDay: CHATS_PER_DAY[plan], canPost: canPost(plan), webPayments: !!payhere() });
   });
 
   // The fields the web app posts to PayHere's checkout page. PayHere then calls /payhere/notify.
@@ -69,9 +69,10 @@ export function billingRoutes(db: Db) {
     if (!ph) return c.json({ error: 'payments_not_configured' }, 503);
     const parsed = checkoutInput.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'invalid', issues: parsed.error.issues }, 400);
-    const { plan, months, email } = parsed.data;
+    const { plan, email } = parsed.data;
+    const months = 1;
     const [own] = await db.select({ displayName: profile.displayName, city: profile.city }).from(profile).where(eq(profile.userId, me.id));
-    const amount = WEB_PRICES_LKR[plan][months];
+    const amount = WEB_PRICES_LKR[plan];
     const orderId = crypto.randomUUID();
     await db.insert(paymentOrder).values({ id: orderId, userId: me.id, plan, months, amount });
     const amountText = amount.toFixed(2);
@@ -84,7 +85,7 @@ export function billingRoutes(db: Db) {
         cancel_url: `${web}/plans`,
         notify_url: `${process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'}/api/billing/payhere/notify`,
         order_id: orderId,
-        items: `suba.lk ${plan === 'gold' ? 'Gold' : 'Platinum'}, ${months} month${months > 1 ? 's' : ''}`,
+        items: `suba.lk ${plan === 'standard' ? 'Standard' : 'Premium'}, 1 month`,
         currency: 'LKR',
         amount: amountText,
         first_name: own?.displayName ?? 'Member',

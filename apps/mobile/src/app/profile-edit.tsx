@@ -9,8 +9,8 @@ import { ConsentCheck } from '@/components/consent-check';
 import { api, ApiError } from '@/lib/api';
 import type { MyProfile } from '@/lib/profile';
 import { cn } from '@/lib/utils';
-import { CONSENT_VERSION, familyProfileInput, GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, profileInput, PROMPTS, RELIGIONS, toE164 } from '@suba/shared';
-import { router, useLocalSearchParams } from 'expo-router';
+import { CONSENT_VERSION, GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, profileInput, PROMPTS, RELIGIONS } from '@suba/shared';
+import { router } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -44,11 +44,9 @@ function Choice<T extends string>({ options, value, onChange, label }: { options
 // Back to where the member came from, or to the Profile tab when the form was opened directly.
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
 
-// Create or edit my profile (?mode=own), or create one for a family member (?mode=family).
+// Create or edit my profile, which is also my ad.
 export default function ProfileEdit() {
   const { t } = useTranslation();
-  const { mode = 'own' } = useLocalSearchParams<{ mode?: 'own' | 'family' }>();
-  const family = mode === 'family';
   const [form, setForm] = React.useState<Form>({ gender: 'woman' });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
@@ -58,7 +56,6 @@ export default function ProfileEdit() {
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   React.useEffect(() => {
-    if (family) return;
     api<{ profile: MyProfile | null }>('/profiles/me').then(({ profile }) => {
       if (!profile) return;
       const f: Form = {};
@@ -66,7 +63,7 @@ export default function ProfileEdit() {
       for (const p of profile.prompts) f[`prompt:${p.prompt}`] = p.answer;
       setForm(f);
     });
-  }, [family]);
+  }, []);
 
   async function save() {
     const body = {
@@ -74,14 +71,14 @@ export default function ProfileEdit() {
       gender: form.gender,
       birthDate: form.birthDate ?? '',
       city: form.city ?? '',
+      contactEmail: form.contactEmail ?? '',
       religion: form.religion,
       motherTongue: form.motherTongue,
       maritalStatus: form.maritalStatus,
       ...Object.fromEntries(OPTIONAL.map((k) => [k, form[k]?.trim() ? (k === 'heightCm' ? Number(form[k]) : form[k].trim()) : null])),
       prompts: PROMPTS.filter((p) => form[`prompt:${p}`]?.trim()).map((p) => ({ prompt: p, answer: form[`prompt:${p}`].trim() })),
-      ...(family ? { subjectPhone: toE164(form.subjectPhone ?? '') } : {}),
     };
-    const parsed = (family ? familyProfileInput : profileInput).safeParse(body);
+    const parsed = profileInput.safeParse(body);
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), t(`setup.errors.${String(i.path[0])}`, { defaultValue: t('setup.errors.generic') })])));
       return;
@@ -91,7 +88,7 @@ export default function ProfileEdit() {
     setFailed(null);
     try {
       if (askConsent) await api('/me/consent', { method: 'POST', body: { version: CONSENT_VERSION } });
-      await api(family ? '/profiles/managed' : '/profiles/me', { method: family ? 'POST' : 'PUT', body: parsed.data });
+      await api('/profiles/me', { method: 'PUT', body: parsed.data });
       leave();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'consent_required') setAskConsent(true);
@@ -108,17 +105,10 @@ export default function ProfileEdit() {
           <Icon as={ArrowLeft} size={22} />
         </Pressable>
         <Text variant="h2" className="flex-1">
-          {family ? t('setup.familyTitle') : t('setup.title')}
+          {t('setup.title')}
         </Text>
       </View>
-      <Text variant="muted">{family ? t('setup.familyIntro') : t('setup.intro')}</Text>
-
-      {family && (
-        <Field label={t('setup.subjectPhone')} error={errors.subjectPhone}>
-          <Input accessibilityLabel={t('setup.subjectPhone')} value={form.subjectPhone ?? ''} onChangeText={set('subjectPhone')} keyboardType="phone-pad" placeholder="077 123 4567" className="h-12 rounded-full" />
-          <Text variant="muted">{t('setup.subjectPhoneHint')}</Text>
-        </Field>
-      )}
+      <Text variant="muted">{t('setup.intro')}</Text>
 
       <Field label={t('setup.displayName')} error={errors.displayName}>
         <Input accessibilityLabel={t('setup.displayName')} value={form.displayName ?? ''} onChangeText={set('displayName')} className="h-12 rounded-full" />
@@ -131,6 +121,18 @@ export default function ProfileEdit() {
       </Field>
       <Field label={t('setup.city')} error={errors.city}>
         <Input accessibilityLabel={t('setup.city')} value={form.city ?? ''} onChangeText={set('city')} placeholder="Kandy" className="h-12 rounded-full" />
+      </Field>
+      <Field label={t('setup.contactEmail')} error={errors.contactEmail}>
+        <Input
+          accessibilityLabel={t('setup.contactEmail')}
+          value={form.contactEmail ?? ''}
+          onChangeText={set('contactEmail')}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          className="h-12 rounded-full"
+        />
+        <Text variant="muted">{t('setup.contactEmailHint')}</Text>
       </Field>
       <Field label={t('setup.abroadCountry')}>
         <Input accessibilityLabel={t('setup.abroadCountry')} value={form.abroadCountry ?? ''} onChangeText={set('abroadCountry')} placeholder={t('setup.abroadHint')} className="h-12 rounded-full" />
@@ -172,7 +174,7 @@ export default function ProfileEdit() {
       {askConsent && <ConsentCheck checked={agreed} onChange={setAgreed} />}
       {failed && <Text className="text-sm text-destructive">{failed}</Text>}
       <Button size="lg" className="h-12 rounded-full" disabled={busy || (askConsent && !agreed)} onPress={save}>
-        <Text>{busy ? t('setup.saving') : family ? t('setup.createFamily') : t('setup.save')}</Text>
+        <Text>{busy ? t('setup.saving') : t('setup.save')}</Text>
       </Button>
     </Screen>
   );

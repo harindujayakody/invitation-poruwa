@@ -3,10 +3,11 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { api, ApiError } from '@/lib/api';
-import { shortTime, toCard, useApi, type ChatMessage, type Thread } from '@/lib/people';
+import { Chip } from '@/components/chip';
+import { shortTime, toCard, useApi, type ChatMessage, type Sharing, type Thread } from '@/lib/people';
 import { cn } from '@/lib/utils';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Flag, SendHorizontal, ShieldAlert, Video } from 'lucide-react-native';
+import { ArrowLeft, Flag, Images, Moon, SendHorizontal, ShieldAlert, Video } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
@@ -29,6 +30,8 @@ export default function ChatScreen() {
   const [mineNew, setMineNew] = React.useState<ChatMessage[]>([]);
   const [draft, setDraft] = React.useState('');
   const [closed, setClosed] = React.useState(false);
+  // My latest sharing choice, shown at once while the next poll catches up.
+  const [sharing, setSharing] = React.useState<Sharing | null>(null);
   const scroll = React.useRef<ScrollViewInstance>(null);
 
   useFocusEffect(
@@ -51,6 +54,11 @@ export default function ChatScreen() {
   const known = new Set(data.messages.map((m) => m.id));
   const messages = [...data.messages, ...mineNew.filter((m) => !known.has(m.id))];
   const canSend = !!p && !closed;
+  const share = sharing ?? data.sharing;
+  const toggleShare = async (key: 'photos' | 'horoscope') => {
+    const next = await api<Sharing>(`/chats/${data.id}/sharing`, { method: 'PUT', body: { [key]: !share.mine[key] } }).catch(() => null);
+    if (next) setSharing(next);
+  };
 
   const send = async () => {
     const body = draft.trim();
@@ -98,6 +106,23 @@ export default function ChatScreen() {
               <Text className="text-sm text-gold">{t('messages.safety')}</Text>
             </View>
           </Animated.View>
+          {p && (
+            <View className="mb-3 gap-2 rounded-xl border border-border bg-card p-3">
+              <Text className="text-sm font-body-semibold">{t('chat.shareTitle')}</Text>
+              <View className="flex-row flex-wrap gap-2">
+                <Chip label={t('chat.sharePhotos')} selected={share.mine.photos} onPress={() => toggleShare('photos')} />
+                <Chip label={t('chat.shareHoroscope')} selected={share.mine.horoscope} onPress={() => toggleShare('horoscope')} />
+              </View>
+              {(['photos', 'horoscope'] as const).map((k) => (
+                <View key={k} className="flex-row items-center gap-2">
+                  <Icon as={k === 'photos' ? Images : Moon} size={16} className={share[k] ? 'text-success' : 'text-muted-foreground'} />
+                  <Text variant="muted" className="flex-1 text-xs">
+                    {share[k] ? t(`chat.${k}Open`) : share.theirs[k] ? t(`chat.${k}TheyShared`, { name: p.name }) : share.mine[k] ? t(`chat.${k}Waiting`, { name: p.name }) : t(`chat.${k}Closed`)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
           {messages.map((m) => (
             <Animated.View
               key={m.id}

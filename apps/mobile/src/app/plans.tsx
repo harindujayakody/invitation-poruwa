@@ -1,5 +1,4 @@
 import { Screen } from '@/components/screen';
-import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -7,7 +6,7 @@ import { Text } from '@/components/ui/text';
 import { api, ApiError } from '@/lib/api';
 import { useApi, type Billing } from '@/lib/people';
 import { cn } from '@/lib/utils';
-import { PLAN_FEATURES, WEB_PRICES_LKR, type PaidPlan, type Plan } from '@suba/shared';
+import { CHATS_PER_DAY, WEB_PRICES_LKR, type PaidPlan, type Plan } from '@suba/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Check, Crown, ShieldCheck } from 'lucide-react-native';
 import * as React from 'react';
@@ -33,10 +32,16 @@ function postToPayHere(url: string, fields: Record<string, string>) {
   form.submit();
 }
 
-function PlanCard({ plan, months, current, selected, onSelect }: { plan: Plan; months: 1 | 3; current: boolean; selected: boolean; onSelect?: () => void }) {
+// What each plan gives, in the order shown.
+const FEATURES: Record<Plan, string[]> = {
+  free: ['browse', 'emails', 'chats', 'share'],
+  standard: ['chats', 'post', 'share'],
+  premium: ['unlimited', 'post', 'featured'],
+};
+
+function PlanCard({ plan, current, selected, onSelect }: { plan: Plan; current: boolean; selected: boolean; onSelect?: () => void }) {
   const { t } = useTranslation();
-  const features = plan === 'free' ? ['free_interests', 'basic_filters'] : PLAN_FEATURES[plan];
-  const price = plan === 'free' ? null : WEB_PRICES_LKR[plan][months];
+  const price = plan === 'free' ? null : WEB_PRICES_LKR[plan];
   return (
     <Pressable
       onPress={onSelect}
@@ -59,14 +64,14 @@ function PlanCard({ plan, months, current, selected, onSelect }: { plan: Plan; m
       {price !== null && (
         <View className="flex-row items-baseline gap-1.5">
           <Text className="text-2xl font-heading-bold">{t('plans.price', { price: lkr(price) })}</Text>
-          <Text variant="muted">{months === 1 ? t('plans.perMonth') : t('plans.forThree')}</Text>
+          <Text variant="muted">{t('plans.perMonth')}</Text>
         </View>
       )}
       <View className="gap-2">
-        {features.map((f) => (
+        {FEATURES[plan].map((f) => (
           <View key={f} className="flex-row items-start gap-2">
             <Icon as={Check} size={16} className="mt-0.5 text-primary" />
-            <Text className="flex-1 text-sm">{t(`plans.features.${f}`)}</Text>
+            <Text className="flex-1 text-sm">{t(`plans.features.${f}`, { count: CHATS_PER_DAY[plan] })}</Text>
           </View>
         ))}
       </View>
@@ -78,8 +83,7 @@ export default function PlansScreen() {
   const { t, i18n } = useTranslation();
   const { paid } = useLocalSearchParams<{ paid?: string }>();
   const { data, reload } = useApi<Billing>('/billing/me');
-  const [months, setMonths] = React.useState<1 | 3>(1);
-  const [choice, setChoice] = React.useState<PaidPlan>('gold');
+  const [choice, setChoice] = React.useState<PaidPlan>('standard');
   const [email, setEmail] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [failure, setFailure] = React.useState<string | null>(null);
@@ -97,7 +101,7 @@ export default function PlansScreen() {
     setBusy(true);
     setFailure(null);
     try {
-      const r = await api<{ url: string; fields: Record<string, string> }>('/billing/payhere/checkout', { method: 'POST', body: { plan: choice, months, email } });
+      const r = await api<{ url: string; fields: Record<string, string> }>('/billing/payhere/checkout', { method: 'POST', body: { plan: choice, email } });
       postToPayHere(r.url, r.fields);
     } catch (e) {
       setFailure(e instanceof ApiError && e.code === 'payments_not_configured' ? t('plans.notConfigured') : t('common.error'));
@@ -106,7 +110,7 @@ export default function PlansScreen() {
   };
 
   const plan = data?.plan ?? 'free';
-  const price = WEB_PRICES_LKR[choice][months];
+  const price = WEB_PRICES_LKR[choice];
   const web = Platform.OS === 'web';
 
   return (
@@ -137,19 +141,10 @@ export default function PlansScreen() {
         </Text>
       )}
 
-      <Segmented<'1' | '3'>
-        value={String(months) as '1' | '3'}
-        onChange={(v) => setMonths(Number(v) as 1 | 3)}
-        options={[
-          { value: '1', label: t('plans.months', { count: 1 }) },
-          { value: '3', label: t('plans.months', { count: 3 }) },
-        ]}
-      />
-
       <View className="gap-3">
-        <PlanCard plan="free" months={months} current={plan === 'free'} selected={false} />
-        {(['gold', 'platinum'] as const).map((p) => (
-          <PlanCard key={p} plan={p} months={months} current={plan === p} selected={choice === p} onSelect={() => setChoice(p)} />
+        <PlanCard plan="free" current={plan === 'free'} selected={false} />
+        {(['standard', 'premium'] as const).map((p) => (
+          <PlanCard key={p} plan={p} current={plan === p} selected={choice === p} onSelect={() => setChoice(p)} />
         ))}
       </View>
 

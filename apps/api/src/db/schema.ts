@@ -1,4 +1,4 @@
-import { GENDERS, MARITAL_STATUSES, MATCH_REASONS, MOTHER_TONGUES, PAID_PLANS, PROFILE_STATUSES, PROMPTS, RELIGIONS, REPORT_REASONS } from '@suba/shared';
+import { GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, PAID_PLANS, PROFILE_STATUSES, PROMPTS, RELIGIONS, REPORT_REASONS } from '@suba/shared';
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // better-auth's core tables, plus the phone-number plugin's columns and our role.
@@ -59,13 +59,9 @@ export const profile = pgTable(
   'profile',
   {
     id: text('id').primaryKey(),
-    // The person the profile is about. Null until they confirm a profile a family member made.
-    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
-    createdBy: text('created_by')
+    userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    subjectPhone: text('subject_phone').notNull(),
-    confirmedAt: timestamp('confirmed_at'),
     status: text('status', { enum: PROFILE_STATUSES }).notNull().default('draft'),
     displayName: text('display_name').notNull(),
     gender: text('gender', { enum: GENDERS }).notNull(),
@@ -79,19 +75,12 @@ export const profile = pgTable(
     profession: text('profession'),
     heightCm: integer('height_cm'),
     about: text('about'),
-    // Platinum: hidden from search and matches except to people I sent an interest to.
-    incognito: boolean('incognito').notNull().default(false),
-    // Platinum: shown first in search until this time; one boost a week.
-    boostedUntil: timestamp('boosted_until'),
+    // Shown to signed-in members on the ad. Older profiles may not have one yet.
+    contactEmail: text('contact_email'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
-  (t) => [
-    uniqueIndex('profile_user_unique').on(t.userId),
-    // One profile per phone number, whoever made it.
-    uniqueIndex('profile_subject_phone_unique').on(t.subjectPhone),
-    index('profile_created_by_idx').on(t.createdBy),
-  ],
+  (t) => [uniqueIndex('profile_user_unique').on(t.userId)],
 );
 
 export const profilePrompt = pgTable(
@@ -155,41 +144,7 @@ export const savedSearch = pgTable(
   (t) => [index('saved_search_user_idx').on(t.userId)],
 );
 
-// Suggestions written by the nightly job: who, for whom, on which Sri Lanka date, and why.
-export const dailyMatch = pgTable(
-  'daily_match',
-  {
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
-    profileId: text('profile_id')
-      .notNull()
-      .references(() => profile.id, { onDelete: 'cascade' }),
-    day: date('day').notNull(),
-    score: integer('score').notNull(),
-    reasons: text('reasons', { enum: MATCH_REASONS }).array().notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.day, t.profileId] })],
-);
 
-// An interest from one live profile to another, with an optional note. A declined one stays, so it can't be sent again.
-export const interest = pgTable(
-  'interest',
-  {
-    id: text('id').primaryKey(),
-    fromProfileId: text('from_profile_id')
-      .notNull()
-      .references(() => profile.id, { onDelete: 'cascade' }),
-    toProfileId: text('to_profile_id')
-      .notNull()
-      .references(() => profile.id, { onDelete: 'cascade' }),
-    note: text('note'),
-    status: text('status', { enum: ['pending', 'accepted', 'declined'] }).notNull().default('pending'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    respondedAt: timestamp('responded_at'),
-  },
-  (t) => [uniqueIndex('interest_pair_unique').on(t.fromProfileId, t.toProfileId), index('interest_to_idx').on(t.toProfileId)],
-);
 
 // Opened when both sides accept. profileA sorts before profileB, so a pair has one conversation.
 export const conversation = pgTable(
@@ -202,9 +157,20 @@ export const conversation = pgTable(
     profileB: text('profile_b')
       .notNull()
       .references(() => profile.id, { onDelete: 'cascade' }),
+    // Who wrote first; counts against their daily limit of new chats.
+    startedBy: text('started_by').references(() => profile.id, { onDelete: 'set null' }),
+    // Each side's choice to share photos and horoscope; either is shown only when both have shared.
+    aSharesPhotos: boolean('a_shares_photos').notNull().default(false),
+    bSharesPhotos: boolean('b_shares_photos').notNull().default(false),
+    aSharesHoroscope: boolean('a_shares_horoscope').notNull().default(false),
+    bSharesHoroscope: boolean('b_shares_horoscope').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('conversation_pair_unique').on(t.profileA, t.profileB), index('conversation_b_idx').on(t.profileB)],
+  (t) => [
+    uniqueIndex('conversation_pair_unique').on(t.profileA, t.profileB),
+    index('conversation_b_idx').on(t.profileB),
+    index('conversation_started_idx').on(t.startedBy, t.createdAt),
+  ],
 );
 
 export const message = pgTable(
@@ -293,20 +259,6 @@ export const paymentOrder = pgTable('payment_order', {
   paidAt: timestamp('paid_at'),
 });
 
-// Who opened a profile, kept as the latest visit per pair.
-export const profileView = pgTable(
-  'profile_view',
-  {
-    viewerProfileId: text('viewer_profile_id')
-      .notNull()
-      .references(() => profile.id, { onDelete: 'cascade' }),
-    profileId: text('profile_id')
-      .notNull()
-      .references(() => profile.id, { onDelete: 'cascade' }),
-    viewedAt: timestamp('viewed_at').notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.viewerProfileId, t.profileId] }), index('profile_view_profile_idx').on(t.profileId, t.viewedAt)],
-);
 
 // A member's agreement to the terms and privacy policy (PDPA consent for religion and other sensitive fields).
 export const consent = pgTable('consent', {

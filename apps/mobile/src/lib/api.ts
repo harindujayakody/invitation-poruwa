@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
+    // The whole error response, for details like a daily limit.
+    public body: Record<string, unknown> = {},
   ) {
     super(code);
   }
@@ -23,6 +25,6 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'request_failed');
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'request_failed', data);
   return data as T;
 }

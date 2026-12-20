@@ -20,6 +20,7 @@ const base = {
   religion: 'buddhist',
   motherTongue: 'sinhala',
   maritalStatus: 'never_married',
+  contactEmail: 'nadeesha@example.com',
   prompts: [],
 };
 

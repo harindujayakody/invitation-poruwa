@@ -8,10 +8,11 @@ import { Progress } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { LANGUAGES } from '@/lib/i18n';
 import { api, ApiError } from '@/lib/api';
+import { SignInPrompt } from '@/components/sign-in-prompt';
 import { useApi, type Billing } from '@/lib/people';
 import { ageFrom, useMyProfile } from '@/lib/profile';
-import { router, useFocusEffect } from 'expo-router';
-import { BadgeCheck, Ban, ChevronRight, Crown, Download, Eye, EyeOff, FileText, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, PlayCircle, Rocket, ShieldCheck, Trash2, UsersRound, type LucideIcon } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { BadgeCheck, Ban, ChevronRight, Crown, Download, Eye, EyeOff, FileText, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, PlayCircle, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, Share, View } from 'react-native';
@@ -35,7 +36,7 @@ function Group({ children }: { children: React.ReactNode }) {
   return <View className="overflow-hidden rounded-xl border border-border bg-card">{children}</View>;
 }
 
-function MyProfileCard({ my }: { my: ReturnType<typeof useMyProfile> }) {
+function MyProfileCard({ my, billing }: { my: ReturnType<typeof useMyProfile>; billing: Billing | null }) {
   const { t } = useTranslation();
   const { data, error, reload } = my;
   const [busy, setBusy] = React.useState(false);
@@ -48,26 +49,6 @@ function MyProfileCard({ my }: { my: ReturnType<typeof useMyProfile> }) {
 
   if (error) return <Text variant="muted">{t('setup.loadFailed')}</Text>;
   if (!data) return <View className="h-64 rounded-xl bg-muted" />;
-
-  if (data.pending) {
-    const p = data.pending;
-    return (
-      <View className="gap-4 rounded-xl border border-primary/30 bg-secondary p-5">
-        <Text variant="h3">{t('setup.pendingTitle', { name: p.displayName })}</Text>
-        <Text className="text-secondary-foreground">{t('setup.pendingHint')}</Text>
-        <Text variant="muted">
-          {t('common.years', { count: ageFrom(p.birthDate) })} · {p.city}
-          {p.profession ? ` · ${p.profession}` : ''}
-        </Text>
-        <Button className="h-12 rounded-full" disabled={busy} onPress={act(`/profiles/pending/${p.id}/confirm`)}>
-          <Text>{t('setup.confirm')}</Text>
-        </Button>
-        <Button variant="ghost" disabled={busy} onPress={act(`/profiles/pending/${p.id}/decline`)}>
-          <Text className="text-destructive">{t('setup.decline')}</Text>
-        </Button>
-      </View>
-    );
-  }
 
   const me = data.profile;
   if (!me) {
@@ -108,6 +89,17 @@ function MyProfileCard({ my }: { my: ReturnType<typeof useMyProfile> }) {
           <Text className="text-xs font-body-medium">{t(`setup.status.${me.status}`)}</Text>
         </View>
       </View>
+      {me.status === 'live' && billing && (
+        <Pressable
+          onPress={billing.canPost ? undefined : () => router.push('/plans')}
+          accessibilityRole={billing.canPost ? undefined : 'button'}
+          className={billing.canPost ? 'w-full rounded-lg bg-success-soft p-3' : 'w-full rounded-lg bg-secondary p-3 active:opacity-80'}
+        >
+          <Text className={billing.canPost ? 'text-sm text-success' : 'text-sm text-secondary-foreground'}>
+            {billing.canPost ? t('ads.listed') : t('ads.notListed')}
+          </Text>
+        </Pressable>
+      )}
       <View className="w-full gap-2">
         <Text className="text-sm font-body-medium">{t('profile.complete', { percent: completion })}</Text>
         <Progress value={completion} className="h-2" />
@@ -159,32 +151,10 @@ export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const { data: session } = authClient.useSession();
   const role = (session?.user as { role?: string } | undefined)?.role;
-  const my = useMyProfile();
+  const my = useMyProfile(!!session);
   const status = my.data?.profile?.status;
-  const billing = useApi<Billing>('/billing/me');
+  const billing = useApi<Billing>(session ? '/billing/me' : null);
   const plan = billing.data?.plan ?? 'free';
-  const platinum = plan === 'platinum';
-  const incognito = !!my.data?.profile?.incognito;
-  const boostedUntil = my.data?.profile?.boostedUntil ? new Date(my.data.profile.boostedUntil) : null;
-  // The clock is read when the screen shows, not on every render.
-  const [now, setNow] = React.useState(() => Date.now());
-  useFocusEffect(
-    React.useCallback(() => {
-      setNow(Date.now());
-    }, [])
-  );
-  const boosting = !!boostedUntil && +boostedUntil > now;
-  const boostUsed = !!boostedUntil && +boostedUntil > now - 6 * 86_400_000 - 23 * 3_600_000;
-
-  const setIncognito = async () => {
-    await api('/profiles/me/incognito', { method: 'POST', body: { on: !incognito } }).catch(() => undefined);
-    my.reload();
-  };
-  const boost = async () => {
-    await api('/profiles/me/boost', { method: 'POST' }).catch(() => undefined);
-    setNow(Date.now());
-    my.reload();
-  };
   const [deleting, setDeleting] = React.useState<'idle' | 'confirm' | 'staff'>('idle');
 
   const togglePause = async () => {
@@ -216,13 +186,26 @@ export default function ProfileScreen() {
     }
   };
 
+  if (!session)
+    return (
+      <Screen>
+        <Text variant="h2" className="pt-2">
+          {t('profile.title')}
+        </Text>
+        <SignInPrompt title={t('guest.profileTitle')} body={t('guest.profileBody')} action={t('ads.signIn')} />
+        <Group>
+          <Row icon={FileText} title={t('profile.legal')} onPress={() => router.push('/legal/terms')} />
+        </Group>
+      </Screen>
+    );
+
   return (
     <Screen>
       <Text variant="h2" className="pt-2">
         {t('profile.title')}
       </Text>
 
-      <MyProfileCard my={my} />
+      <MyProfileCard my={my} billing={billing.data} />
 
       <View className="gap-2">
         <Text variant="label">{t('profile.language')}</Text>
@@ -235,39 +218,8 @@ export default function ProfileScreen() {
 
       <Group>
         <Row icon={Crown} title={t('profile.plan')} hint={plan === 'free' ? t('profile.planFree') : t(`plans.names.${plan}`)} onPress={() => router.push('/plans')} />
-        {status === 'live' && (
-          <>
-            <View className="mx-4 h-px bg-border" />
-            <Row icon={Eye} title={t('profile.viewers')} onPress={() => router.push('/viewers')} />
-          </>
-        )}
-        {platinum && !!my.data?.profile && (
-          <>
-            <View className="mx-4 h-px bg-border" />
-            <Row icon={EyeOff} title={t('profile.incognito')} hint={t(incognito ? 'profile.incognitoOn' : 'profile.incognitoOff')} onPress={setIncognito} />
-          </>
-        )}
-        {platinum && status === 'live' && (
-          <>
-            <View className="mx-4 h-px bg-border" />
-            <Row
-              icon={Rocket}
-              title={t('profile.boost')}
-              hint={
-                boosting
-                  ? t('profile.boosted', { time: boostedUntil!.toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' }) })
-                  : boostUsed
-                    ? t('profile.boostUsed')
-                    : t('profile.boostHint')
-              }
-              onPress={boosting || boostUsed ? undefined : boost}
-            />
-          </>
-        )}
         <View className="mx-4 h-px bg-border" />
         <Row icon={EyeOff} title={t('profile.privacy')} hint={t('profile.privacyHint')} />
-        <View className="mx-4 h-px bg-border" />
-        <Row icon={UsersRound} title={t('profile.family')} hint={t('profile.familyHint')} onPress={() => router.push('/profile-edit?mode=family')} />
       </Group>
 
       {(role === 'moderator' || role === 'admin') && (
