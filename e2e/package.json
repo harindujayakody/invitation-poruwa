@@ -1,0 +1,14 @@
+{
+  "name": "@suba/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "npm run export:web --workspace suba-mobile",
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0"
+  }
+}
