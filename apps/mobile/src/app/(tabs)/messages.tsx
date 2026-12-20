@@ -1,5 +1,6 @@
 import { LockedPhoto } from '@/components/locked-photo';
 import { PressableScale } from '@/components/pressable-scale';
+import { PageTitle } from '@/components/mobile-menu';
 import { Screen } from '@/components/screen';
 import { SignInPrompt } from '@/components/sign-in-prompt';
 import { authClient } from '@/lib/auth';
@@ -19,17 +20,13 @@ export default function MessagesScreen() {
   if (!session)
     return (
       <Screen>
-        <Text variant="h2" className="pt-2">
-          {t('messages.title')}
-        </Text>
+        <PageTitle title={t('messages.title')} />
         <SignInPrompt title={t('guest.messagesTitle')} body={t('guest.messagesBody')} action={t('ads.signIn')} />
       </Screen>
     );
   return (
     <Screen>
-      <Text variant="h2" className="pt-2">
-        {t('messages.title')}
-      </Text>
+      <PageTitle title={t('messages.title')} />
       <View className="flex-row items-center gap-2 rounded-lg bg-success-soft p-3">
         <Icon as={ShieldCheck} size={20} className="text-success" />
         <Text className="flex-1 text-sm text-success">{t('messages.hint')}</Text>

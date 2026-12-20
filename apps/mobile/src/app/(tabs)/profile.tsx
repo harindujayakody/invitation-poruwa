@@ -1,5 +1,6 @@
 import { LockedPhoto } from '@/components/locked-photo';
 import { authClient } from '@/lib/auth';
+import { PageTitle } from '@/components/mobile-menu';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
@@ -190,9 +191,7 @@ export default function ProfileScreen() {
   if (!session)
     return (
       <Screen>
-        <Text variant="h2" className="pt-2">
-          {t('profile.title')}
-        </Text>
+        <PageTitle title={t('profile.title')} />
         <SignInPrompt title={t('guest.profileTitle')} body={t('guest.profileBody')} action={t('ads.signIn')} />
         <Group>
           <Row icon={FileText} title={t('profile.legal')} onPress={() => router.push('/legal/terms')} />
@@ -202,9 +201,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <Text variant="h2" className="pt-2">
-        {t('profile.title')}
-      </Text>
+      <PageTitle title={t('profile.title')} />
 
       <MyProfileCard my={my} billing={billing.data} />
 

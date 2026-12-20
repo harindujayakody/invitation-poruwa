@@ -141,10 +141,10 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   );
 }
 
-const TAB_PATHS = { index: '/', messages: '/messages', profile: '/profile' } as const;
+export const TAB_PATHS = { index: '/', messages: '/messages', profile: '/profile' } as const;
 
 // Which tab a page belongs to, so the sidebar stays highlighted on inner pages (an ad counts as Browse).
-function tabOf(path: string): keyof typeof TAB_PATHS | null {
+export function tabOf(path: string): keyof typeof TAB_PATHS | null {
   if (path === '/' || path.startsWith('/profile/')) return 'index';
   if (path.startsWith('/messages') || path.startsWith('/chat/')) return 'messages';
   if (['/profile', '/profile-edit', '/plans', '/blocked'].some((p) => path === p)) return 'profile';

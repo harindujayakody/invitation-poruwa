@@ -266,6 +266,7 @@ const si: Messages = {
     photosWaiting: '{{name}} ඡායාරූප බෙදාගන්නා තෙක් රැඳී සිටී.',
     photosClosed: 'දෙදෙනාම බෙදාගන්නා තුරු ඡායාරූප සැඟවී ඇත.',
   },
+  menu: { open: 'මෙනුව විවෘත කරන්න', close: 'මෙනුව වසන්න' },
   tabs: {
     browse: 'බලන්න',
     messages: 'පණිවිඩ',
