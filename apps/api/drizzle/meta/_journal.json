@@ -57,6 +57,20 @@
       "when": 1797766397333,
       "tag": "0007_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797770130147,
+      "tag": "0008_drop_interests_matches_family",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797770142397,
+      "tag": "0009_ads_contact_and_sharing",
+      "breakpoints": true
     }
   ]
 }

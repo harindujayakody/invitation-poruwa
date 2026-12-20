@@ -45,7 +45,7 @@ export function moderationRoutes(db: Db) {
   async function waiting(id: string, me: Me) {
     const [row] = await db.select().from(profile).where(and(eq(profile.id, id), eq(profile.status, 'in_review')));
     if (!row) return { error: 'not_found' as const };
-    if (row.userId === me.id || row.createdBy === me.id) return { error: 'own_profile' as const };
+    if (row.userId === me.id) return { error: 'own_profile' as const };
     return { row };
   }
 
@@ -111,7 +111,7 @@ export function moderationRoutes(db: Db) {
       .innerJoin(profile, eq(profile.id, report.profileId))
       .where(and(eq(report.id, id), eq(report.status, 'open')));
     if (!row) return { error: 'not_found' as const };
-    if (row.profile.userId === me.id || row.profile.createdBy === me.id) return { error: 'own_profile' as const };
+    if (row.profile.userId === me.id) return { error: 'own_profile' as const };
     return { row };
   }
 

@@ -3,35 +3,23 @@ import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { moderationItem, profile, user } from '../src/db/schema';
-import { makeApp } from './helpers';
+import { BASE, makeApp } from './helpers';
 
 let t: Awaited<ReturnType<typeof makeApp>>;
-beforeAll(async () => (t = await makeApp()));
-
-const base = { religion: 'buddhist', motherTongue: 'sinhala', maritalStatus: 'never_married', prompts: [], city: 'Kandy', birthDate: '1996-01-01' };
-
-async function member(phone: string, p: Record<string, unknown>) {
-  const c = await t.signIn(phone);
-  expect((await t.call('PUT', '/api/profiles/me', { ...base, ...p }, c)).status).toBe(201);
-  const [u] = await t.db.select().from(user).where(eq(user.phoneNumber, phone));
-  const [row] = await t.db.update(profile).set({ status: 'live' }).where(eq(profile.userId, u.id)).returning();
-  return { c, id: row.id, userId: u.id };
-}
-const call = async (method: string, path: string, c: string, body?: unknown) => {
-  const r = await t.call(method, path, body, c);
-  return { status: r.status, body: await r.json() };
-};
-const searchNames = async (c: string) => (await call('GET', '/api/people/search', c)).body.results.map((p: { displayName: string }) => p.displayName).sort();
-const statusOf = async (id: string) => (await t.db.select({ s: profile.status }).from(profile).where(eq(profile.id, id)))[0]?.s;
-
-let kasun: Awaited<ReturnType<typeof member>>, amaya: typeof kasun, priya: typeof kasun, mod: string;
+let kasun: Awaited<ReturnType<typeof t.member>>, amaya: typeof kasun, priya: typeof kasun, mod: string;
 beforeAll(async () => {
-  kasun = await member('+94775000001', { displayName: 'Kasun', gender: 'man' });
-  amaya = await member('+94775000002', { displayName: 'Amaya', gender: 'woman' });
-  priya = await member('+94775000003', { displayName: 'Priya', gender: 'woman' });
+  t = await makeApp();
+  kasun = await t.member('+94775000001', { displayName: 'Kasun' }, { plan: 'standard' });
+  amaya = await t.member('+94775000002', { displayName: 'Amaya', gender: 'woman' }, { plan: 'standard' });
+  priya = await t.member('+94775000003', { displayName: 'Priya', gender: 'woman' }, { plan: 'standard' });
   mod = await t.signIn('+94775000009');
   await t.db.update(user).set({ role: 'moderator' }).where(eq(user.phoneNumber, '+94775000009'));
 });
+
+const call = (method: string, path: string, c: string, body?: unknown) => t.json(method, path, c, body);
+const base = { ...BASE, gender: 'woman' };
+const searchNames = async (c: string) => (await call('GET', `/api/ads?gender=${c === kasun.c ? 'woman' : 'man'}`, c)).body.results.map((p: { displayName: string }) => p.displayName).sort();
+const statusOf = async (id: string) => (await t.db.select({ s: profile.status }).from(profile).where(eq(profile.id, id)))[0]?.s;
 
 describe('scam flags', () => {
   it('spots numbers, other apps, links and money talk', () => {
@@ -46,20 +34,20 @@ describe('scam flags', () => {
 
 describe('block', () => {
   it('hides both members from each other everywhere until unblocked', async () => {
-    const sent = await call('POST', '/api/interests', kasun.c, { profileId: amaya.id });
-    const { body: chat } = await call('POST', `/api/interests/${sent.body.id}/accept`, amaya.c);
+    const { body: chat } = await call('POST', '/api/chats', kasun.c, { profileId: amaya.id });
+    chat.conversationId = chat.id;
     await call('POST', `/api/chats/${chat.conversationId}/messages`, kasun.c, { body: 'Send me Rs. 5000' });
     expect((await call('GET', `/api/chats/${chat.conversationId}`, amaya.c)).body.messages[0].flags).toEqual(['money']);
 
     expect((await call('POST', '/api/blocks', amaya.c, { profileId: kasun.id })).status).toBe(201);
     expect(await searchNames(kasun.c)).toEqual(['Priya']);
     expect(await searchNames(amaya.c)).toEqual([]);
-    expect((await call('GET', `/api/people/profiles/${amaya.id}`, kasun.c)).status).toBe(404);
-    expect((await call('POST', '/api/interests', kasun.c, { profileId: amaya.id })).status).toBe(404);
+    expect((await call('GET', `/api/ads/${amaya.id}`, kasun.c)).status).toBe(404);
+    expect((await call('POST', '/api/chats', kasun.c, { profileId: amaya.id })).status).toBe(404);
     expect((await call('GET', '/api/chats', kasun.c)).body).toEqual([]);
     expect((await call('GET', `/api/chats/${chat.conversationId}`, kasun.c)).status).toBe(404);
     expect((await call('POST', `/api/chats/${chat.conversationId}/messages`, kasun.c, { body: 'hi?' })).status).toBe(409);
-    expect((await call('GET', '/api/interests/counts', amaya.c)).body).toEqual({ interests: 0, messages: 0 });
+    expect((await call('GET', '/api/chats/unread', amaya.c)).body).toEqual({ messages: 0 });
 
     // Only Amaya sees or lifts her block.
     expect((await call('GET', '/api/blocks', kasun.c)).body).toEqual([]);
@@ -86,7 +74,8 @@ describe('reports', () => {
 
     expect((await call('POST', `/api/moderation/reports/${scam.id}/suspend`, mod)).body).toEqual({ status: 'suspended' });
     expect(await statusOf(priya.id)).toBe('suspended');
-    expect((await call('GET', '/api/people/search', priya.c)).status).toBe(403);
+    expect((await call('POST', '/api/chats', priya.c, { profileId: kasun.id })).status).toBe(403);
+    expect(await searchNames(kasun.c)).not.toContain('Priya');
     const other = queue.find((r: { reason: string }) => r.reason === 'other');
     expect((await call('POST', `/api/moderation/reports/${other.id}/dismiss`, mod)).body).toEqual({ status: 'dismissed' });
     expect(await statusOf(kasun.id)).toBe('live');
@@ -111,12 +100,10 @@ describe('pause', () => {
 });
 
 describe('account deletion', () => {
-  it('removes my account and profile, keeps family profiles others confirmed, and refuses staff', async () => {
-    await t.db.update(profile).set({ createdBy: kasun.userId }).where(eq(profile.id, priya.id));
+  it('removes my account and profile, and refuses staff', async () => {
     expect((await call('DELETE', '/api/me', kasun.c)).body).toEqual({ deleted: true });
     expect(await t.db.select().from(user).where(eq(user.id, kasun.userId))).toEqual([]);
     expect(await statusOf(kasun.id)).toBeUndefined();
-    expect((await t.db.select({ by: profile.createdBy }).from(profile).where(eq(profile.id, priya.id)))[0].by).toBe(priya.userId);
     expect((await t.call('GET', '/api/me', undefined, kasun.c)).status).toBe(401);
     expect((await call('DELETE', '/api/me', mod)).status).toBe(409);
   });
