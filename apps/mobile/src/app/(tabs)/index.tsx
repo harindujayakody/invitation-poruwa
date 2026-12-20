@@ -159,7 +159,8 @@ export default function BrowseScreen() {
   const [view, setView] = React.useState<'grid' | 'list'>('grid');
   // Pages loaded with Show more, kept only while the search they belong to is unchanged.
   const [more_, setMore] = React.useState<{ key: string; results: PublicProfile[]; nextOffset: number | null } | null>(null);
-  const columns = width >= 1024 ? 3 : 2;
+  // Window width includes the 240 px sidebar on desktop.
+  const columns = width >= 1280 ? 4 : width >= 1024 ? 3 : 2;
 
   // Wait for a pause in typing before searching by text.
   React.useEffect(() => {
@@ -188,7 +189,8 @@ export default function BrowseScreen() {
   };
 
   return (
-    <Screen>
+    // Browse is a board of cards, so it gets more width than the reading pages.
+    <Screen className="max-w-6xl">
       <View className="flex-row items-center justify-between pt-2">
         <Text variant="h2">{t('ads.title')}</Text>
         <Pressable
