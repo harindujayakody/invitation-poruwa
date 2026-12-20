@@ -105,3 +105,31 @@ export function scamFlags(text: string): MessageFlag[] {
   if (/\b(money|bank|account number|transfer|western union|bitcoin|crypto|invest|loan|gift ?card|customs|fee|lkr|usd)\b|rs\.?\s?\d|\$\s?\d|මුදල්|බැංකු|ණය/.test(t)) flags.push('money');
   return flags;
 }
+
+export const PLANS = ['free', 'gold', 'platinum'] as const;
+export type Plan = (typeof PLANS)[number];
+export const PAID_PLANS = ['gold', 'platinum'] as const;
+export type PaidPlan = (typeof PAID_PLANS)[number];
+
+// Interests a member can send in 24 hours. Paid plans are "unlimited"; the cap only stops spam.
+export const INTERESTS_PER_DAY: Record<Plan, number> = { free: 5, gold: 100, platinum: 100 };
+// Search filters that need Gold or Platinum. Age, religion, city and text search stay free.
+export const ADVANCED_FILTERS = ['motherTongue', 'maritalStatus', 'abroad'] as const;
+export const PLAN_FEATURES: Record<Plan, readonly ('unlimited_interests' | 'advanced_filters' | 'viewers' | 'incognito' | 'boost')[]> = {
+  free: [],
+  gold: ['unlimited_interests', 'advanced_filters', 'viewers'],
+  platinum: ['unlimited_interests', 'advanced_filters', 'viewers', 'incognito', 'boost'],
+};
+export const hasFeature = (plan: Plan, f: (typeof PLAN_FEATURES)['platinum'][number]) => PLAN_FEATURES[plan].includes(f);
+
+// Web prices in LKR, paid ahead through PayHere. Three months are 15% off, rounded to LKR 10.
+export const PLAN_MONTHS = [1, 3] as const;
+export const WEB_PRICES_LKR: Record<PaidPlan, Record<(typeof PLAN_MONTHS)[number], number>> = {
+  gold: { 1: 1990, 3: 5070 },
+  platinum: { 1: 3990, 3: 10170 },
+};
+export const checkoutInput = z.object({
+  plan: z.enum(PAID_PLANS),
+  months: z.union([z.literal(1), z.literal(3)]),
+  email: z.string().trim().email().max(120),
+});

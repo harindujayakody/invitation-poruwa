@@ -8,9 +8,10 @@ import { Progress } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { LANGUAGES } from '@/lib/i18n';
 import { api, ApiError } from '@/lib/api';
+import { useApi, type Billing } from '@/lib/people';
 import { ageFrom, useMyProfile } from '@/lib/profile';
-import { router } from 'expo-router';
-import { BadgeCheck, Ban, ChevronRight, Crown, Eye, EyeOff, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, PlayCircle, ShieldCheck, Trash2, UsersRound, type LucideIcon } from 'lucide-react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { BadgeCheck, Ban, ChevronRight, Crown, Eye, EyeOff, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, PlayCircle, Rocket, ShieldCheck, Trash2, UsersRound, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -160,6 +161,30 @@ export default function ProfileScreen() {
   const role = (session?.user as { role?: string } | undefined)?.role;
   const my = useMyProfile();
   const status = my.data?.profile?.status;
+  const billing = useApi<Billing>('/billing/me');
+  const plan = billing.data?.plan ?? 'free';
+  const platinum = plan === 'platinum';
+  const incognito = !!my.data?.profile?.incognito;
+  const boostedUntil = my.data?.profile?.boostedUntil ? new Date(my.data.profile.boostedUntil) : null;
+  // The clock is read when the screen shows, not on every render.
+  const [now, setNow] = React.useState(() => Date.now());
+  useFocusEffect(
+    React.useCallback(() => {
+      setNow(Date.now());
+    }, [])
+  );
+  const boosting = !!boostedUntil && +boostedUntil > now;
+  const boostUsed = !!boostedUntil && +boostedUntil > now - 6 * 86_400_000 - 23 * 3_600_000;
+
+  const setIncognito = async () => {
+    await api('/profiles/me/incognito', { method: 'POST', body: { on: !incognito } }).catch(() => undefined);
+    my.reload();
+  };
+  const boost = async () => {
+    await api('/profiles/me/boost', { method: 'POST' }).catch(() => undefined);
+    setNow(Date.now());
+    my.reload();
+  };
   const [deleting, setDeleting] = React.useState<'idle' | 'confirm' | 'staff'>('idle');
 
   const togglePause = async () => {
@@ -195,7 +220,36 @@ export default function ProfileScreen() {
       </View>
 
       <Group>
-        <Row icon={Crown} title={t('profile.plan')} hint={t('profile.planFree')} />
+        <Row icon={Crown} title={t('profile.plan')} hint={plan === 'free' ? t('profile.planFree') : t(`plans.names.${plan}`)} onPress={() => router.push('/plans')} />
+        {status === 'live' && (
+          <>
+            <View className="mx-4 h-px bg-border" />
+            <Row icon={Eye} title={t('profile.viewers')} onPress={() => router.push('/viewers')} />
+          </>
+        )}
+        {platinum && !!my.data?.profile && (
+          <>
+            <View className="mx-4 h-px bg-border" />
+            <Row icon={EyeOff} title={t('profile.incognito')} hint={t(incognito ? 'profile.incognitoOn' : 'profile.incognitoOff')} onPress={setIncognito} />
+          </>
+        )}
+        {platinum && status === 'live' && (
+          <>
+            <View className="mx-4 h-px bg-border" />
+            <Row
+              icon={Rocket}
+              title={t('profile.boost')}
+              hint={
+                boosting
+                  ? t('profile.boosted', { time: boostedUntil!.toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' }) })
+                  : boostUsed
+                    ? t('profile.boostUsed')
+                    : t('profile.boostHint')
+              }
+              onPress={boosting || boostUsed ? undefined : boost}
+            />
+          </>
+        )}
         <View className="mx-4 h-px bg-border" />
         <Row icon={EyeOff} title={t('profile.privacy')} hint={t('profile.privacyHint')} />
         <View className="mx-4 h-px bg-border" />

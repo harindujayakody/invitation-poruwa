@@ -1,8 +1,8 @@
 import type { MatchReason } from '@suba/shared';
-import { and, eq, gte, isNotNull, lt } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
 
 import type { Db } from './db';
-import { dailyMatch, profile } from './db/schema';
+import { dailyMatch, profile, subscription } from './db/schema';
 
 export const MATCHES_PER_DAY = 7;
 const REPEAT_AFTER_DAYS = 14;
@@ -40,6 +40,16 @@ export function score(me: P, them: P, day: string): { score: number; reasons: Ma
 // The nightly job: up to MATCHES_PER_DAY suggestions for every live member, skipping anyone suggested in the last two weeks.
 // shortcut: scores every pair in memory, fine to a few thousand live profiles; move scoring into SQL before that.
 export async function runDailyMatches(db: Db, day = slDay()) {
+  // Incognito is a Platinum feature: switch it off for members whose Platinum time ran out.
+  await db
+    .update(profile)
+    .set({ incognito: false })
+    .where(
+      and(
+        eq(profile.incognito, true),
+        sql`not exists (select 1 from ${subscription} where ${subscription.userId} = ${profile.userId} and ${subscription.plan} = 'platinum' and ${subscription.endsAt} > now())`,
+      ),
+    );
   const live = await db
     .select()
     .from(profile)
@@ -53,7 +63,7 @@ export async function runDailyMatches(db: Db, day = slDay()) {
   const rows: (typeof dailyMatch.$inferInsert)[] = [];
   for (const me of live) {
     const picks = live
-      .filter((them) => !seen.has(`${me.userId}:${them.id}`))
+      .filter((them) => !them.incognito && !seen.has(`${me.userId}:${them.id}`))
       .map((them) => ({ them, s: score(me, them, day) }))
       .filter((x): x is { them: P; s: NonNullable<ReturnType<typeof score>> } => !!x.s)
       .sort((a, b) => b.s.score - a.s.score)

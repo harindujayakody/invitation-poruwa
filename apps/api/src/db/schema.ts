@@ -1,4 +1,4 @@
-import { GENDERS, MARITAL_STATUSES, MATCH_REASONS, MOTHER_TONGUES, PROFILE_STATUSES, PROMPTS, RELIGIONS, REPORT_REASONS } from '@suba/shared';
+import { GENDERS, MARITAL_STATUSES, MATCH_REASONS, MOTHER_TONGUES, PAID_PLANS, PROFILE_STATUSES, PROMPTS, RELIGIONS, REPORT_REASONS } from '@suba/shared';
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // better-auth's core tables, plus the phone-number plugin's columns and our role.
@@ -79,6 +79,10 @@ export const profile = pgTable(
     profession: text('profession'),
     heightCm: integer('height_cm'),
     about: text('about'),
+    // Platinum: hidden from search and matches except to people I sent an interest to.
+    incognito: boolean('incognito').notNull().default(false),
+    // Platinum: shown first in search until this time; one boost a week.
+    boostedUntil: timestamp('boosted_until'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -254,4 +258,52 @@ export const report = pgTable(
     resolvedAt: timestamp('resolved_at'),
   },
   (t) => [index('report_status_idx').on(t.status, t.createdAt), index('report_profile_idx').on(t.profileId)],
+);
+
+// Paid time on a plan. Web payments buy a fixed period; a member's plan is the best one still running.
+export const subscription = pgTable(
+  'subscription',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    plan: text('plan', { enum: PAID_PLANS }).notNull(),
+    source: text('source', { enum: ['payhere', 'play'] }).notNull(),
+    // The payment's id at the provider, so a repeated notice can't add time twice.
+    externalId: text('external_id').notNull(),
+    startsAt: timestamp('starts_at').notNull(),
+    endsAt: timestamp('ends_at').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('subscription_external_unique').on(t.source, t.externalId), index('subscription_user_idx').on(t.userId, t.endsAt)],
+);
+
+// A web checkout started with PayHere, waiting for its payment notice.
+export const paymentOrder = pgTable('payment_order', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  plan: text('plan', { enum: PAID_PLANS }).notNull(),
+  months: integer('months').notNull(),
+  amount: integer('amount').notNull(),
+  status: text('status', { enum: ['pending', 'paid', 'failed'] }).notNull().default('pending'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  paidAt: timestamp('paid_at'),
+});
+
+// Who opened a profile, kept as the latest visit per pair.
+export const profileView = pgTable(
+  'profile_view',
+  {
+    viewerProfileId: text('viewer_profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    viewedAt: timestamp('viewed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.viewerProfileId, t.profileId] }), index('profile_view_profile_idx').on(t.profileId, t.viewedAt)],
 );

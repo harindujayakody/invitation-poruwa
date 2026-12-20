@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { profile, user } from '../src/db/schema';
 import { runDailyMatches, score, slDay } from '../src/matching';
+import { grant } from '../src/billing';
 import { makeApp } from './helpers';
 
 let t: Awaited<ReturnType<typeof makeApp>>;
@@ -42,6 +43,8 @@ describe('search', () => {
   });
 
   it('filters by age, religion, language, city, abroad and text', async () => {
+    const [k] = await t.db.select().from(user).where(eq(user.phoneNumber, '+94773000001'));
+    await grant(t.db, { userId: k.id, plan: 'gold', months: 1, source: 'payhere', externalId: 'people-test' });
     expect(names(await search(kasun, '?ageMax=35'))).toEqual(['Amaya']);
     expect(names(await search(kasun, '?ageMin=40&ageMax=40'))).toEqual(['Priya']);
     expect(names(await search(kasun, '?religion=hindu,christian'))).toEqual(['Priya']);

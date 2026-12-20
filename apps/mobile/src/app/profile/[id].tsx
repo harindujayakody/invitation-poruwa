@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api, ApiError } from '@/lib/api';
+import { INTERESTS_PER_DAY } from '@suba/shared';
 import { toCard, useApi, type Connection, type PublicProfile } from '@/lib/people';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Check, Flag, Heart, MapPin, MessageCircle, Moon, Quote, UsersRound } from 'lucide-react-native';
@@ -68,7 +69,7 @@ export default function ProfileDetail() {
       if (r.conversationId) router.push(`/chat/${r.conversationId}`);
       link.reload();
     } catch (e) {
-      setFailure(e instanceof ApiError && e.code === 'daily_limit' ? t('interests.dailyLimit') : t('common.error'));
+      setFailure(e instanceof ApiError && e.code === 'daily_limit' ? t('interests.dailyLimit', { limit: INTERESTS_PER_DAY.free }) : t('common.error'));
     } finally {
       setBusy(false);
     }

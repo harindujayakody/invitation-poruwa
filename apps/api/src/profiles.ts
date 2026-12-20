@@ -1,13 +1,18 @@
-import { familyProfileInput, profileInput, type ProfileInput } from '@suba/shared';
+import { familyProfileInput, hasFeature, profileInput, type ProfileInput } from '@suba/shared';
+import { z } from 'zod';
 import { and, desc, eq, gte, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 
+import { planOf } from './billing';
 import type { Db } from './db';
 import { moderationItem, profile, profilePrompt } from './db/schema';
 import { kycStatus } from './moderation';
 
 type Me = { id: string; phoneNumber?: string | null };
 type Env = { Variables: { user: Me | null } };
+
+const HOUR = 3_600_000;
+const WEEK = 7 * 24 * HOUR;
 
 function fields(input: ProfileInput) {
   const { prompts: _prompts, ...rest } = input;
@@ -126,6 +131,30 @@ export function profileRoutes(db: Db) {
     const status = approved ? 'live' : 'in_review';
     await db.update(profile).set({ status }).where(eq(profile.id, own.id));
     return c.json({ status });
+  });
+
+  // Platinum: hide my profile from search and matches, except from people I sent an interest to.
+  app.post('/me/incognito', async (c) => {
+    const me = c.get('user')!;
+    const parsed = z.object({ on: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid' }, 400);
+    if (parsed.data.on && !hasFeature((await planOf(db, me.id)).plan, 'incognito')) return c.json({ error: 'plan_required', feature: 'incognito' }, 402);
+    const [row] = await db.update(profile).set({ incognito: parsed.data.on }).where(eq(profile.userId, me.id)).returning({ id: profile.id });
+    if (!row) return c.json({ error: 'not_found' }, 404);
+    return c.json({ incognito: parsed.data.on });
+  });
+
+  // Platinum: show my live profile first in search for an hour, once a week.
+  app.post('/me/boost', async (c) => {
+    const me = c.get('user')!;
+    if (!hasFeature((await planOf(db, me.id)).plan, 'boost')) return c.json({ error: 'plan_required', feature: 'boost' }, 402);
+    const [own] = await db.select().from(profile).where(eq(profile.userId, me.id));
+    if (own?.status !== 'live') return c.json({ error: 'not_live' }, 409);
+    const now = Date.now();
+    if (own.boostedUntil && +own.boostedUntil > now - WEEK + HOUR) return c.json({ error: 'boost_used', boostedUntil: own.boostedUntil }, 409);
+    const boostedUntil = new Date(now + HOUR);
+    await db.update(profile).set({ boostedUntil }).where(eq(profile.id, own.id));
+    return c.json({ boostedUntil });
   });
 
   // Confirm a profile a family member made for my number. It becomes mine; it stays a draft until I submit it.

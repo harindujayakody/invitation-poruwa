@@ -10,11 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { api, ApiError } from '@/lib/api';
 import type { Profile } from '@/lib/mock';
-import { toCard, toQuery, useApi, type Filters, type PublicProfile, type SavedSearch } from '@/lib/people';
+import { toCard, toQuery, useApi, type Billing, type Filters, type PublicProfile, type SavedSearch } from '@/lib/people';
 import { cn } from '@/lib/utils';
-import { MARITAL_STATUSES, MOTHER_TONGUES, RELIGIONS } from '@suba/shared';
+import { ADVANCED_FILTERS, MARITAL_STATUSES, MOTHER_TONGUES, RELIGIONS } from '@suba/shared';
 import { router } from 'expo-router';
-import { Bookmark, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { Bookmark, Crown, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -57,7 +57,18 @@ function GridCard({ profile }: { profile: Profile }) {
   );
 }
 
-function FilterPanel({ filters, onChange, onSaved }: { filters: Filters; onChange: (f: Filters) => void; onSaved: () => void }) {
+// Marks a filter that needs Gold, for members on the free plan.
+function GoldTag() {
+  const { t } = useTranslation();
+  return (
+    <View className="flex-row items-center gap-1 rounded-full bg-secondary px-2 py-0.5">
+      <Icon as={Crown} size={12} className="text-primary" />
+      <Text className="text-[11px] font-body-semibold text-primary">{t('plans.tag')}</Text>
+    </View>
+  );
+}
+
+function FilterPanel({ filters, onChange, onSaved, paid }: { filters: Filters; onChange: (f: Filters) => void; onSaved: () => void; paid: boolean }) {
   const { t } = useTranslation();
   const [name, setName] = React.useState('');
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -96,7 +107,10 @@ function FilterPanel({ filters, onChange, onSaved }: { filters: Filters; onChang
         </View>
       </View>
       <View className="gap-2">
-        <Text variant="label">{t('setup.motherTongue')}</Text>
+        <View className="flex-row items-center gap-2">
+          <Text variant="label">{t('setup.motherTongue')}</Text>
+          {!paid && <GoldTag />}
+        </View>
         <View className="flex-row flex-wrap gap-2">
           {MOTHER_TONGUES.map((m) => (
             <Chip key={m} label={t(`setup.tongues.${m}`)} selected={!!filters.motherTongue?.includes(m)} onPress={() => onChange({ ...filters, motherTongue: toggle(filters.motherTongue, m) })} />
@@ -104,7 +118,10 @@ function FilterPanel({ filters, onChange, onSaved }: { filters: Filters; onChang
         </View>
       </View>
       <View className="gap-2">
-        <Text variant="label">{t('setup.maritalStatus')}</Text>
+        <View className="flex-row items-center gap-2">
+          <Text variant="label">{t('setup.maritalStatus')}</Text>
+          {!paid && <GoldTag />}
+        </View>
         <View className="flex-row flex-wrap gap-2">
           {MARITAL_STATUSES.map((m) => (
             <Chip key={m} label={t(`setup.marital.${m}`)} selected={!!filters.maritalStatus?.includes(m)} onPress={() => onChange({ ...filters, maritalStatus: toggle(filters.maritalStatus, m) })} />
@@ -147,6 +164,8 @@ export default function SearchScreen() {
   const extra = more_?.key === key ? more_ : null;
   const { data, error } = useApi<Page>(`/people/search${key}`);
   const saved = useApi<SavedSearch[]>('/people/searches');
+  const billing = useApi<Billing>('/billing/me');
+  const paid = !!billing.data?.features.includes('advanced_filters');
   const results = [...(data?.results ?? []), ...(extra?.results ?? [])].map((p) => toCard(p, t));
   const nextOffset = extra ? extra.nextOffset : data?.nextOffset;
 
@@ -228,10 +247,10 @@ export default function SearchScreen() {
         ))}
       </ScrollView>
 
-      {open && <FilterPanel filters={filters} onChange={setFilters} onSaved={saved.reload} />}
+      {open && <FilterPanel filters={filters} onChange={setFilters} onSaved={saved.reload} paid={paid} />}
 
       <View className="flex-row items-center justify-between">
-        <Text variant="muted">{data ? t('search.results', { count: results.length, more: nextOffset != null ? '+' : '' }) : ' '}</Text>
+        <Text variant="muted">{data && !error ? t('search.results', { count: results.length, more: nextOffset != null ? '+' : '' }) : ' '}</Text>
         <View className="flex-row rounded-full bg-muted p-1">
           {(['grid', 'list'] as const).map((v) => (
             <Pressable
@@ -248,7 +267,20 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      {error ? (
+      {error === 'plan_required' ? (
+        <View className="items-center gap-3 rounded-xl border border-dashed border-primary/40 bg-card p-6">
+          <Icon as={Crown} size={24} className="text-primary" />
+          <Text className="text-center">{t('plans.filterLocked')}</Text>
+          <View className="flex-row flex-wrap justify-center gap-2">
+            <Button className="h-12 rounded-full px-6" onPress={() => router.push('/plans')}>
+              <Text>{t('plans.seePlans')}</Text>
+            </Button>
+            <Button variant="outline" className="h-12 rounded-full px-6" onPress={() => setFilters({ ...filters, ...Object.fromEntries(ADVANCED_FILTERS.map((k) => [k, undefined])) })}>
+              <Text>{t('plans.clearLocked')}</Text>
+            </Button>
+          </View>
+        </View>
+      ) : error ? (
         <Text variant="muted">{t('search.failed')}</Text>
       ) : data && results.length === 0 ? (
         <View className="items-center gap-2 rounded-xl border border-dashed border-border p-8">
