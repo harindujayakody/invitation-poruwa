@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { profileById } from '@/lib/mock';
+import { toCard, useApi, type PublicProfile } from '@/lib/people';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Check, Flag, Heart, MapPin, Moon, Quote, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
@@ -36,8 +37,18 @@ export default function ProfileDetail() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [sent, setSent] = React.useState(false);
-  const p = profileById(id);
-  if (!p) return null;
+  const { data, error } = useApi<PublicProfile>(`/people/profiles/${encodeURIComponent(id)}`);
+  // shortcut: Interests and Messages still link to sample profiles until sprint 5; drop this fallback then.
+  const p = data ? toCard(data, t) : error ? profileById(id) : undefined;
+  if (!p) {
+    return error ? (
+      <Screen edges={['top']}>
+        <Text variant="muted" className="pt-6 text-center">
+          {t('detail.unavailable')}
+        </Text>
+      </Screen>
+    ) : null;
+  }
 
   const footer = (
     <View className="border-t border-border bg-background px-5 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
@@ -76,7 +87,9 @@ export default function ProfileDetail() {
         <View className="flex-row items-center gap-1.5">
           <Icon as={MapPin} size={16} className="text-muted-foreground" />
           <Text variant="muted">
-            {p.profession} · {p.abroad ? `${p.city}, ${p.abroad}` : p.city} · {p.lastActive ? t('common.activeAgo', { time: p.lastActive }) : t('common.activeNow')}
+            {[p.profession, p.abroad ? `${p.city}, ${p.abroad}` : p.city, p.lastActive === undefined ? '' : p.lastActive ? t('common.activeAgo', { time: p.lastActive }) : t('common.activeNow')]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         </View>
         <VerifiedBadges badges={p.badges} />
@@ -90,10 +103,13 @@ export default function ProfileDetail() {
         )}
       </View>
 
-      <Section title={t('detail.about')}>
-        <Text className="leading-6">{p.about}</Text>
-      </Section>
+      {!!p.about && (
+        <Section title={t('detail.about')}>
+          <Text className="leading-6">{p.about}</Text>
+        </Section>
+      )}
 
+      {p.prompts.length > 0 && (
       <Section title={t('detail.prompts')}>
         <View className="gap-3">
           {p.prompts.map((pr) => (
@@ -107,25 +123,30 @@ export default function ProfileDetail() {
           ))}
         </View>
       </Section>
+      )}
 
       <Section title={t('detail.basics')}>
         <View className="flex-row flex-wrap rounded-xl border border-border bg-card">
-          <Fact label={t('detail.height')} value={`${p.heightCm} cm`} />
+          {!!p.heightCm && <Fact label={t('detail.height')} value={`${p.heightCm} cm`} />}
           <Fact label={t('detail.religion')} value={p.religion} />
           <Fact label={t('detail.motherTongue')} value={p.motherTongue} />
           <Fact label={t('detail.maritalStatus')} value={p.maritalStatus} />
-          <Fact label={t('detail.education')} value={p.education} />
-          <Fact label={t('detail.profession')} value={p.profession} />
+          {!!p.education && <Fact label={t('detail.education')} value={p.education} />}
+          {!!p.profession && <Fact label={t('detail.profession')} value={p.profession} />}
         </View>
       </Section>
 
-      <Section title={t('detail.family')}>
-        <Text className="leading-6">{p.family}</Text>
-      </Section>
+      {!!p.family && (
+        <Section title={t('detail.family')}>
+          <Text className="leading-6">{p.family}</Text>
+        </Section>
+      )}
 
-      <Section title={t('detail.lookingFor')}>
-        <Text className="leading-6">{p.lookingFor}</Text>
-      </Section>
+      {!!p.lookingFor && (
+        <Section title={t('detail.lookingFor')}>
+          <Text className="leading-6">{p.lookingFor}</Text>
+        </Section>
+      )}
 
       <Pressable accessibilityRole="button" className="min-h-14 flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:bg-muted">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-gold-soft">

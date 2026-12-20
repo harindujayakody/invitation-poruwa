@@ -1,5 +1,5 @@
-import { GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, PROFILE_STATUSES, PROMPTS, RELIGIONS } from '@suba/shared';
-import { boolean, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { GENDERS, MARITAL_STATUSES, MATCH_REASONS, MOTHER_TONGUES, PROFILE_STATUSES, PROMPTS, RELIGIONS } from '@suba/shared';
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // better-auth's core tables, plus the phone-number plugin's columns and our role.
 export const user = pgTable('user', {
@@ -134,4 +134,36 @@ export const moderationItem = pgTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('moderation_item_profile_idx').on(t.profileId)],
+);
+
+// A member's saved search filters, to run again later.
+export const savedSearch = pgTable(
+  'saved_search',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    filters: jsonb('filters').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('saved_search_user_idx').on(t.userId)],
+);
+
+// Suggestions written by the nightly job: who, for whom, on which Sri Lanka date, and why.
+export const dailyMatch = pgTable(
+  'daily_match',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    score: integer('score').notNull(),
+    reasons: text('reasons', { enum: MATCH_REASONS }).array().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day, t.profileId] })],
 );

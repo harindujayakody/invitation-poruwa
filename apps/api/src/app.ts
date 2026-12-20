@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import type { Auth } from './auth';
 import type { Db } from './db';
 import { kycRoutes, moderationRoutes } from './moderation';
+import { peopleRoutes } from './people';
 import { profileRoutes } from './profiles';
 
 export function createApp(auth: Auth, db: Db) {
@@ -36,6 +37,7 @@ export function createApp(auth: Auth, db: Db) {
   app.route('/api/profiles', profileRoutes(db));
   app.route('/api/moderation', moderationRoutes(db));
   app.route('/api/kyc', kycRoutes(db));
+  app.route('/api/people', peopleRoutes(db));
 
   return app;
 }

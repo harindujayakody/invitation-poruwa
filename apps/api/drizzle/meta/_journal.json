@@ -22,6 +22,13 @@
       "when": 1797753403839,
       "tag": "0002_moderation",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797757120292,
+      "tag": "0003_search_matches",
+      "breakpoints": true
     }
   ]
 }
