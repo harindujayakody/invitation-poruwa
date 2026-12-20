@@ -58,6 +58,7 @@ function NativeIndicator({ value, className }: IndicatorProps) {
 
   const indicator = useAnimatedStyle(() => {
     return {
+      height: '100%',
       width: withSpring(
         `${interpolate(progress.value, [0, 100], [1, 100], Extrapolation.CLAMP)}%`,
         { overshootClamping: true }
@@ -71,8 +72,8 @@ function NativeIndicator({ value, className }: IndicatorProps) {
 
   return (
     <ProgressPrimitive.Indicator asChild>
-      {/* Classes on the child: Android drops them on an animated view that also has an animated style. */}
-      <Animated.View style={[{ height: '100%' }, indicator]}>
+      {/* Animated views take only an animated style; their classes go on a plain child. */}
+      <Animated.View style={indicator}>
         <View className={cn('bg-foreground h-full', className)} />
       </Animated.View>
     </ProgressPrimitive.Indicator>

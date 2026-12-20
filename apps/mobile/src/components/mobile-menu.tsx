@@ -8,7 +8,7 @@ import { router, usePathname, type Href } from 'expo-router';
 import { Crown, FileText, Menu, PenLine, ShieldCheck, X, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -101,8 +101,17 @@ function Drawer({ open, onClose, onClosed }: { open: boolean; onClose: () => voi
       }),
     );
   }, [open, progress, onClosed]);
-  const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateX: (progress.get() - 1) * PANEL }] }));
+  // Layout lives inside the animated styles: Android keeps only the animated style on an Animated.View.
+  const backdrop = useAnimatedStyle(() => ({ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: progress.get() }));
+  const panel = useAnimatedStyle(() => ({
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: PANEL,
+    maxWidth: '85%',
+    transform: [{ translateX: (progress.get() - 1) * PANEL }],
+  }));
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const current = tabOf(path);
@@ -115,11 +124,11 @@ function Drawer({ open, onClose, onClosed }: { open: boolean; onClose: () => voi
 
   return (
     <View className="absolute inset-0 z-50" accessibilityViewIsModal pointerEvents={open ? 'auto' : 'none'}>
-      {/* Animated views take only an animated style: with a className too, Android drops the classes. */}
-      <Animated.View style={[StyleSheet.absoluteFill, backdrop]}>
+      {/* Animated views take only an animated style; their classes go on a plain child. */}
+      <Animated.View style={backdrop}>
         <Pressable className="flex-1 bg-black/40" onPress={onClose} accessibilityRole="button" accessibilityLabel={t('menu.close')} />
       </Animated.View>
-      <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: PANEL, maxWidth: '85%' }, panel]}>
+      <Animated.View style={panel}>
         <View className="flex-1 gap-1 bg-card px-3 shadow-2xl" style={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }}>
         <View className="mb-4 flex-row items-center justify-between pl-4">
           <Text className="text-2xl font-heading-bold text-primary">suba.lk</Text>
