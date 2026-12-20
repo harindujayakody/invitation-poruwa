@@ -23,7 +23,7 @@ export async function liveMember(browser: Browser, local: string, profile: Recor
   const page = await (await browser.newContext()).newPage();
   await signIn(page, local);
   const res = await page.request.put(`${API}/api/profiles/me`, { data: { ...base, ...profile }, headers: { origin: 'http://localhost:8081' } });
-  expect(res.status()).toBe(201);
+  expect([200, 201]).toContain(res.status()); // 200 when a retried test meets its own earlier profile
   await page.request.get(`${API}/e2e/live/${e164(local)}`);
   return page;
 }

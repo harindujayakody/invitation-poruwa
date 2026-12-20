@@ -25,7 +25,7 @@ test('two members connect, chat, and one reports and blocks the other', async ({
   // Kasun gets it.
   await kasun.goto('/messages');
   await kasun.getByText('Amaya').filter({ visible: true }).first().click();
-  await expect(kasun.getByText('Hello Kasun, nice to meet you.')).toBeVisible();
+  await expect(kasun.getByText('Hello Kasun, nice to meet you.').filter({ visible: true }).first()).toBeVisible();
 
   // Amaya reports and blocks Kasun; he disappears from her search.
   await amaya.goto('/search');
