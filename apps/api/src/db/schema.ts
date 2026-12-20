@@ -101,6 +101,21 @@ export const profilePrompt = pgTable(
   (t) => [primaryKey({ columns: [t.profileId, t.prompt] })],
 );
 
+// Profile photos, stored privately in R2 under `key`. Shown only to the owner, moderators,
+// and a chat partner once both sides share.
+export const profilePhoto = pgTable(
+  'profile_photo',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('profile_photo_profile_idx').on(t.profileId)],
+);
+
 // Result of an ID + selfie check by the KYC provider. Never the ID images themselves.
 export const kycCheck = pgTable(
   'kyc_check',
@@ -222,11 +237,9 @@ export const conversation = pgTable(
       .references(() => profile.id, { onDelete: 'cascade' }),
     // Who wrote first; counts against their daily limit of new chats.
     startedBy: text('started_by').references(() => profile.id, { onDelete: 'set null' }),
-    // Each side's choice to share photos and horoscope; either is shown only when both have shared.
+    // Each side's choice to share photos; they're shown only when both have shared.
     aSharesPhotos: boolean('a_shares_photos').notNull().default(false),
     bSharesPhotos: boolean('b_shares_photos').notNull().default(false),
-    aSharesHoroscope: boolean('a_shares_horoscope').notNull().default(false),
-    bSharesHoroscope: boolean('b_shares_horoscope').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [

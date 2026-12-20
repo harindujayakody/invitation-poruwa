@@ -57,12 +57,13 @@ describe('chats', () => {
     for (const p of targets) expect((await t.json('POST', '/api/chats', standard.c, { profileId: p.id })).status).toBe(201);
   });
 
-  it('shows photos and horoscope only when both sides share', async () => {
+  it('shows photos only when both sides share', async () => {
     const { body } = await t.json('POST', '/api/chats', kasun.c, { profileId: amaya.id });
     const put = (c: string, s: object) => t.json('PUT', `/api/chats/${body.id}/sharing`, c, s);
-    expect((await put(kasun.c, { photos: true })).body).toEqual({ mine: { photos: true, horoscope: false }, theirs: { photos: false, horoscope: false }, photos: false, horoscope: false });
-    expect((await put(amaya.c, { photos: true, horoscope: true })).body).toMatchObject({ photos: true, horoscope: false });
-    expect((await t.json('GET', `/api/chats/${body.id}`, kasun.c)).body.sharing).toMatchObject({ photos: true, horoscope: false, theirs: { horoscope: true } });
+    expect((await put(kasun.c, { photos: true })).body).toEqual({ mine: { photos: true }, theirs: { photos: false }, photos: false });
+    expect((await put(amaya.c, { photos: true })).body).toEqual({ mine: { photos: true }, theirs: { photos: true }, photos: true });
+    expect((await t.json('GET', `/api/chats/${body.id}`, kasun.c)).body.sharing).toMatchObject({ photos: true });
+    expect((await put(kasun.c, {})).status).toBe(400);
     expect((await put(kasun.c, { photos: false })).body.photos).toBe(false);
   });
 

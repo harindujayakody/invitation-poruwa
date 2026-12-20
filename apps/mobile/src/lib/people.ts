@@ -99,7 +99,7 @@ export type ChatSummary = {
   last: { body: string; createdAt: string; mine: boolean } | null;
   unread: number;
 };
-export type Sharing = { mine: { photos: boolean; horoscope: boolean }; theirs: { photos: boolean; horoscope: boolean }; photos: boolean; horoscope: boolean };
+export type Sharing = { mine: { photos: boolean }; theirs: { photos: boolean }; photos: boolean };
 export type Thread = { id: string; profile: PublicProfile | null; sharing: Sharing; messages: ChatMessage[] };
 
 // A time for today, a date otherwise, in the member's language.
