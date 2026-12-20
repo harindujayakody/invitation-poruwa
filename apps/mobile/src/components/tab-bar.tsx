@@ -1,3 +1,4 @@
+import { AccountCard } from '@/components/account-card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
@@ -159,7 +160,7 @@ export function SideNav() {
   const unread = useUnread(path, !!session);
   const current = tabOf(path);
   return (
-    <View className="w-60 gap-1 border-r border-border bg-card px-3" style={{ paddingTop: insets.top + 24 }} accessibilityRole="tablist">
+    <View className="w-60 gap-1 border-r border-border bg-card px-3" style={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 }} accessibilityRole="tablist">
       <Pressable onPress={() => router.navigate('/')} accessibilityRole="link" className="mb-6 self-start px-4">
         <Text className="text-2xl font-heading-bold text-primary">suba.lk</Text>
       </Pressable>
@@ -172,6 +173,8 @@ export function SideNav() {
           badge={name === 'messages' ? unread : 0}
         />
       ))}
+      <View className="flex-1" />
+      <AccountCard />
     </View>
   );
 }

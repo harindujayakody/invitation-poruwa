@@ -1,11 +1,11 @@
+import { AccountCard } from '@/components/account-card';
 import { TAB_PATHS, TABS, tabOf } from '@/components/tab-bar';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { authClient } from '@/lib/auth';
-import { unregisterPush } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import { router, usePathname, type Href } from 'expo-router';
-import { Crown, FileText, LogIn, LogOut, Menu, PenLine, ShieldCheck, X, type LucideIcon } from 'lucide-react-native';
+import { Crown, FileText, Menu, PenLine, ShieldCheck, X, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, Platform, Pressable, useWindowDimensions, View } from 'react-native';
@@ -138,11 +138,7 @@ function Drawer({ open, onClose, onClosed }: { open: boolean; onClose: () => voi
         <Item icon={FileText} label={t('legal.titles.terms')} active={path === '/legal/terms'} onPress={() => go('/legal/terms')} />
         <Item icon={FileText} label={t('legal.titles.privacy')} active={path === '/legal/privacy'} onPress={() => go('/legal/privacy')} />
         <View className="flex-1" />
-        {session ? (
-          <Item icon={LogOut} label={t('profile.signOut')} danger onPress={() => (onClose(), void unregisterPush().then(() => authClient.signOut()))} />
-        ) : (
-          <Item icon={LogIn} label={t('ads.signIn')} onPress={() => go('/sign-in')} />
-        )}
+        <AccountCard onNavigate={onClose} />
       </Animated.View>
     </View>
   );
