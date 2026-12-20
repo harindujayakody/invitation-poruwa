@@ -1,0 +1,58 @@
+import '@/global.css';
+import '@/lib/i18n';
+import '@/lib/interop';
+
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { NotoSansSinhala_400Regular, NotoSansSinhala_500Medium, NotoSansSinhala_700Bold } from '@expo-google-fonts/noto-sans-sinhala';
+import { NotoSansTamil_400Regular, NotoSansTamil_500Medium, NotoSansTamil_700Bold } from '@expo-google-fonts/noto-sans-tamil';
+import { Poppins_600SemiBold, Poppins_700Bold } from '@expo-google-fonts/poppins';
+import { NAV_THEME } from '@/lib/theme';
+import { PortalHost } from '@rn-primitives/portal';
+import { useFonts } from 'expo-font';
+import { Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useColorScheme } from 'nativewind';
+import * as React from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const { colorScheme } = useColorScheme();
+  const scheme = colorScheme === 'dark' ? 'dark' : 'light';
+  const [loaded, error] = useFonts({
+    Poppins_600SemiBold,
+    Poppins_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    NotoSansSinhala_400Regular,
+    NotoSansSinhala_500Medium,
+    NotoSansSinhala_700Bold,
+    NotoSansTamil_400Regular,
+    NotoSansTamil_500Medium,
+    NotoSansTamil_700Bold,
+  });
+
+  React.useEffect(() => {
+    if (loaded || error) SplashScreen.hideAsync();
+  }, [loaded, error]);
+
+  if (!loaded && !error) return null;
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={NAV_THEME[scheme]}>
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+        {/* Global push transition for every stack page; pages also fade up on enter (see Screen). */}
+        <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right', gestureEnabled: true }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="profile/[id]" />
+          <Stack.Screen name="chat/[id]" options={{ animation: 'slide_from_bottom' }} />
+        </Stack>
+        <PortalHost />
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
