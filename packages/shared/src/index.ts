@@ -23,7 +23,7 @@ export const GENDERS = ['woman', 'man'] as const;
 export const MARITAL_STATUSES = ['never_married', 'divorced', 'widowed', 'separated'] as const;
 export const RELIGIONS = ['buddhist', 'hindu', 'christian', 'catholic', 'muslim', 'other', 'none'] as const;
 export const MOTHER_TONGUES = ['sinhala', 'tamil', 'english', 'other'] as const;
-export const PROFILE_STATUSES = ['draft', 'in_review', 'live', 'paused', 'closed'] as const;
+export const PROFILE_STATUSES = ['draft', 'in_review', 'live', 'paused', 'closed', 'suspended'] as const;
 export const PROMPTS = ['perfect_sunday', 'i_value', 'family_is', 'looking_for', 'fun_fact'] as const;
 
 // Members must be 18+; the ID check confirms this later.
@@ -83,3 +83,25 @@ export type MatchReason = (typeof MATCH_REASONS)[number];
 
 export const interestInput = z.object({ profileId: z.string().min(1).max(64), note: z.string().trim().max(300).optional() });
 export const messageInput = z.object({ body: z.string().trim().min(1).max(2000) });
+
+export const REPORT_REASONS = ['fake', 'scam', 'harassment', 'inappropriate', 'already_married', 'other'] as const;
+export const reportInput = z.object({
+  profileId: z.string().min(1).max(64),
+  reason: z.enum(REPORT_REASONS),
+  details: z.string().trim().max(1000).optional(),
+  block: z.boolean().optional(),
+});
+
+export const MESSAGE_FLAGS = ['phone', 'off_app', 'link', 'money'] as const;
+export type MessageFlag = (typeof MESSAGE_FLAGS)[number];
+
+// What scammers use to move people off the app or ask for money. The app shows a warning; nothing is blocked.
+export function scamFlags(text: string): MessageFlag[] {
+  const t = text.toLowerCase();
+  const flags: MessageFlag[] = [];
+  if (/(\+|\b)\d[\d\s-]{8,}\d\b/.test(t)) flags.push('phone');
+  if (/whats\s?app|viber|telegram|\bimo\b|signal app|instagram|facebook|\bfb\b/.test(t)) flags.push('off_app');
+  if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|lk|net|org|io|me|ly)\b/.test(t)) flags.push('link');
+  if (/\b(money|bank|account number|transfer|western union|bitcoin|crypto|invest|loan|gift ?card|customs|fee|lkr|usd)\b|rs\.?\s?\d|\$\s?\d|මුදල්|බැංකු|ණය/.test(t)) flags.push('money');
+  return flags;
+}

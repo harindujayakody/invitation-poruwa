@@ -7,10 +7,10 @@ import { Icon } from '@/components/ui/icon';
 import { Progress } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { LANGUAGES } from '@/lib/i18n';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { ageFrom, useMyProfile } from '@/lib/profile';
 import { router } from 'expo-router';
-import { BadgeCheck, ChevronRight, Crown, Eye, EyeOff, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, ShieldCheck, UsersRound, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, Ban, ChevronRight, Crown, Eye, EyeOff, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, PlayCircle, ShieldCheck, Trash2, UsersRound, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -34,9 +34,9 @@ function Group({ children }: { children: React.ReactNode }) {
   return <View className="overflow-hidden rounded-xl border border-border bg-card">{children}</View>;
 }
 
-function MyProfileCard() {
+function MyProfileCard({ my }: { my: ReturnType<typeof useMyProfile> }) {
   const { t } = useTranslation();
-  const { data, error, reload } = useMyProfile();
+  const { data, error, reload } = my;
   const [busy, setBusy] = React.useState(false);
   const act = (path: string) => async () => {
     setBusy(true);
@@ -158,13 +158,32 @@ export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const { data: session } = authClient.useSession();
   const role = (session?.user as { role?: string } | undefined)?.role;
+  const my = useMyProfile();
+  const status = my.data?.profile?.status;
+  const [deleting, setDeleting] = React.useState<'idle' | 'confirm' | 'staff'>('idle');
+
+  const togglePause = async () => {
+    await api(status === 'paused' ? '/profiles/me/resume' : '/profiles/me/pause', { method: 'POST' }).catch(() => undefined);
+    my.reload();
+  };
+  // Two taps: the first asks, the second deletes and signs out.
+  const deleteAccount = async () => {
+    if (deleting !== 'confirm') return setDeleting('confirm');
+    try {
+      await api('/me', { method: 'DELETE' });
+      await authClient.signOut();
+    } catch (e) {
+      setDeleting(e instanceof ApiError && e.code === 'staff_account' ? 'staff' : 'idle');
+    }
+  };
+
   return (
     <Screen>
       <Text variant="h2" className="pt-2">
         {t('profile.title')}
       </Text>
 
-      <MyProfileCard />
+      <MyProfileCard my={my} />
 
       <View className="gap-2">
         <Text variant="label">{t('profile.language')}</Text>
@@ -190,11 +209,34 @@ export default function ProfileScreen() {
       )}
 
       <Group>
-        <Row icon={PauseCircle} title={t('profile.pause')} />
-        <View className="mx-4 h-px bg-border" />
+        {(status === 'live' || status === 'paused') && (
+          <>
+            <Row
+              icon={status === 'paused' ? PlayCircle : PauseCircle}
+              title={t(status === 'paused' ? 'profile.resume' : 'profile.pause')}
+              hint={t(status === 'paused' ? 'profile.resumeHint' : 'profile.pauseHint')}
+              onPress={togglePause}
+            />
+            <View className="mx-4 h-px bg-border" />
+          </>
+        )}
+        {!!my.data?.profile && (
+          <>
+            <Row icon={Ban} title={t('profile.blocked')} onPress={() => router.push('/blocked')} />
+            <View className="mx-4 h-px bg-border" />
+          </>
+        )}
         <Row icon={LifeBuoy} title={t('profile.help')} />
         <View className="mx-4 h-px bg-border" />
         <Row icon={LogOut} title={t('profile.signOut')} danger onPress={() => authClient.signOut()} />
+        <View className="mx-4 h-px bg-border" />
+        <Row
+          icon={Trash2}
+          title={t('profile.deleteAccount')}
+          hint={t(deleting === 'confirm' ? 'profile.deleteConfirm' : deleting === 'staff' ? 'profile.deleteStaff' : 'profile.deleteHint')}
+          danger
+          onPress={deleteAccount}
+        />
       </Group>
     </Screen>
   );

@@ -1,4 +1,5 @@
 import { Screen } from '@/components/screen';
+import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -82,15 +83,70 @@ function Review({ item, onDone }: { item: Item; onDone: () => void }) {
   );
 }
 
-// The review queue for moderators and admins. The API refuses everyone else.
+type Report = {
+  id: string;
+  reason: string;
+  details: string | null;
+  reporter: string | null;
+  profile: { id: string; displayName: string; status: string; city: string; about: string | null };
+  openReports: number;
+};
+
+function ReportCard({ item, onDone }: { item: Report; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = React.useState(false);
+  const [failed, setFailed] = React.useState<string | null>(null);
+  const decide = (action: 'dismiss' | 'suspend') => async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await api(`/moderation/reports/${item.id}/${action}`, { method: 'POST' });
+      onDone();
+    } catch (e) {
+      setFailed(e instanceof ApiError ? e.code : 'generic');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View className="gap-3 rounded-xl border border-border bg-card p-5">
+      <View className="gap-0.5">
+        <Text variant="h3">{item.profile.displayName}</Text>
+        <Text variant="muted">
+          {item.profile.city} · {t(`setup.status.${item.profile.status}`)} · {t('moderation.openReports', { count: item.openReports })}
+        </Text>
+      </View>
+      <View className="gap-1 rounded-lg bg-destructive/10 p-3">
+        <Text className="font-body-medium text-destructive">{t(`report.reasons.${item.reason}`)}</Text>
+        {item.details && <Text className="text-sm">{item.details}</Text>}
+        {item.reporter && <Text variant="muted">{t('moderation.reportedBy', { name: item.reporter })}</Text>}
+      </View>
+      {item.profile.about && <Text className="text-sm">{item.profile.about}</Text>}
+      {failed && <Text className="text-sm text-destructive">{t(`moderation.failed.${failed}`, { defaultValue: t('moderation.failed.generic') })}</Text>}
+      <View className="flex-row gap-2">
+        <Button variant="outline" className="h-12 flex-1 rounded-full" disabled={busy} onPress={decide('dismiss')}>
+          <Text>{t('moderation.dismiss')}</Text>
+        </Button>
+        <Button variant="destructive" className="h-12 flex-1 rounded-full" disabled={busy} onPress={decide('suspend')}>
+          <Text>{t('moderation.suspend')}</Text>
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+// The review queue and open reports for moderators and admins. The API refuses everyone else.
 export default function Moderation() {
   const { t } = useTranslation();
+  const [tab, setTab] = React.useState<'profiles' | 'reports'>('profiles');
   const [items, setItems] = React.useState<Item[] | null>(null);
+  const [reports, setReports] = React.useState<Report[] | null>(null);
   const [error, setError] = React.useState(false);
   const load = React.useCallback(() => {
-    api<Item[]>('/moderation/queue')
-      .then((d) => {
-        setItems(d);
+    Promise.all([api<Item[]>('/moderation/queue'), api<Report[]>('/moderation/reports')])
+      .then(([q, r]) => {
+        setItems(q);
+        setReports(r);
         setError(false);
       })
       .catch(() => setError(true));
@@ -107,10 +163,27 @@ export default function Moderation() {
           {t('moderation.title')}
         </Text>
       </View>
-      <Text variant="muted">{t('moderation.intro')}</Text>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'profiles', label: t('moderation.profiles'), count: items?.length },
+          { value: 'reports', label: t('moderation.reports'), count: reports?.length },
+        ]}
+      />
       {error && <Text variant="muted">{t('moderation.loadFailed')}</Text>}
-      {items?.length === 0 && <Text variant="muted">{t('moderation.empty')}</Text>}
-      {items?.map((item) => <Review key={item.id} item={item} onDone={load} />)}
+      {tab === 'profiles' ? (
+        <>
+          <Text variant="muted">{t('moderation.intro')}</Text>
+          {items?.length === 0 && <Text variant="muted">{t('moderation.empty')}</Text>}
+          {items?.map((item) => <Review key={item.id} item={item} onDone={load} />)}
+        </>
+      ) : (
+        <>
+          {reports?.length === 0 && <Text variant="muted">{t('moderation.reportsEmpty')}</Text>}
+          {reports?.map((item) => <ReportCard key={item.id} item={item} onDone={load} />)}
+        </>
+      )}
     </Screen>
   );
 }

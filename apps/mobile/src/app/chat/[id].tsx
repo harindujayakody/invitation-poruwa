@@ -82,7 +82,7 @@ export default function ChatScreen() {
             <View className="flex-1" />
           )}
           <IconButton icon={Video} label={t('messages.videoCall')} />
-          <IconButton icon={Flag} label={t('messages.report')} />
+          {p && <IconButton icon={Flag} label={t('messages.report')} onPress={() => router.push(`/report/${p.id}`)} />}
         </View>
 
         <ScrollView
@@ -106,6 +106,12 @@ export default function ChatScreen() {
             >
               <Text className={m.mine ? 'text-primary-foreground' : ''}>{m.body}</Text>
               <Text className={cn('text-[11px]', m.mine ? 'text-primary-foreground/75' : 'text-muted-foreground')}>{shortTime(m.createdAt, i18n.language)}</Text>
+              {!m.mine && m.flags.length > 0 && (
+                <View className="mt-1 flex-row gap-2 rounded-lg bg-gold-soft p-2">
+                  <Icon as={ShieldAlert} size={16} className="text-gold" />
+                  <Text className="flex-1 text-xs text-gold">{t('messages.flagged')}</Text>
+                </View>
+              )}
             </Animated.View>
           ))}
           {!canSend && <Text className="mt-2 text-center text-sm text-muted-foreground">{t('messages.unavailable')}</Text>}

@@ -1,4 +1,4 @@
-import type { MatchReason, PROMPTS, SearchFilters } from '@suba/shared';
+import type { MatchReason, MessageFlag, PROMPTS, SearchFilters } from '@suba/shared';
 import type { TFunction } from 'i18next';
 import { useFocusEffect } from 'expo-router';
 import * as React from 'react';
@@ -91,7 +91,7 @@ export type Connection =
   | { state: 'none' | 'sent' }
   | { state: 'received'; interestId: string }
   | { state: 'connected'; conversationId: string };
-export type ChatMessage = { id: string; body: string; createdAt: string; mine: boolean };
+export type ChatMessage = { id: string; body: string; createdAt: string; mine: boolean; flags: MessageFlag[] };
 export type ChatSummary = {
   id: string;
   profile: PublicProfile;
