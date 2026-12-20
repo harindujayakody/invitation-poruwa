@@ -115,25 +115,25 @@ export default function ProfileEdit() {
 
       {family && (
         <Field label={t('setup.subjectPhone')} error={errors.subjectPhone}>
-          <Input value={form.subjectPhone ?? ''} onChangeText={set('subjectPhone')} keyboardType="phone-pad" placeholder="077 123 4567" className="h-12 rounded-full" />
+          <Input accessibilityLabel={t('setup.subjectPhone')} value={form.subjectPhone ?? ''} onChangeText={set('subjectPhone')} keyboardType="phone-pad" placeholder="077 123 4567" className="h-12 rounded-full" />
           <Text variant="muted">{t('setup.subjectPhoneHint')}</Text>
         </Field>
       )}
 
       <Field label={t('setup.displayName')} error={errors.displayName}>
-        <Input value={form.displayName ?? ''} onChangeText={set('displayName')} className="h-12 rounded-full" />
+        <Input accessibilityLabel={t('setup.displayName')} value={form.displayName ?? ''} onChangeText={set('displayName')} className="h-12 rounded-full" />
       </Field>
       <Field label={t('setup.gender')}>
         <Segmented options={GENDERS.map((g) => ({ value: g, label: t(`setup.genders.${g}`) }))} value={form.gender} onChange={set('gender')} />
       </Field>
       <Field label={t('setup.birthDate')} error={errors.birthDate}>
-        <Input value={form.birthDate ?? ''} onChangeText={set('birthDate')} placeholder="1996-04-12" keyboardType="numbers-and-punctuation" className="h-12 rounded-full" />
+        <Input accessibilityLabel={t('setup.birthDate')} value={form.birthDate ?? ''} onChangeText={set('birthDate')} placeholder="1996-04-12" keyboardType="numbers-and-punctuation" className="h-12 rounded-full" />
       </Field>
       <Field label={t('setup.city')} error={errors.city}>
-        <Input value={form.city ?? ''} onChangeText={set('city')} placeholder="Kandy" className="h-12 rounded-full" />
+        <Input accessibilityLabel={t('setup.city')} value={form.city ?? ''} onChangeText={set('city')} placeholder="Kandy" className="h-12 rounded-full" />
       </Field>
       <Field label={t('setup.abroadCountry')}>
-        <Input value={form.abroadCountry ?? ''} onChangeText={set('abroadCountry')} placeholder={t('setup.abroadHint')} className="h-12 rounded-full" />
+        <Input accessibilityLabel={t('setup.abroadCountry')} value={form.abroadCountry ?? ''} onChangeText={set('abroadCountry')} placeholder={t('setup.abroadHint')} className="h-12 rounded-full" />
       </Field>
       <Field label={t('setup.religion')} error={errors.religion}>
         <Choice options={RELIGIONS} value={form.religion} onChange={set('religion')} label={(v) => t(`setup.religions.${v}`)} />
@@ -145,16 +145,16 @@ export default function ProfileEdit() {
         <Choice options={MARITAL_STATUSES} value={form.maritalStatus} onChange={set('maritalStatus')} label={(v) => t(`setup.marital.${v}`)} />
       </Field>
       <Field label={t('setup.education')}>
-        <Input value={form.education ?? ''} onChangeText={set('education')} className="h-12 rounded-full" />
+        <Input accessibilityLabel={t('setup.education')} value={form.education ?? ''} onChangeText={set('education')} className="h-12 rounded-full" />
       </Field>
       <Field label={t('setup.profession')}>
-        <Input value={form.profession ?? ''} onChangeText={set('profession')} className="h-12 rounded-full" />
+        <Input accessibilityLabel={t('setup.profession')} value={form.profession ?? ''} onChangeText={set('profession')} className="h-12 rounded-full" />
       </Field>
       <Field label={t('setup.heightCm')} error={errors.heightCm}>
-        <Input value={form.heightCm ?? ''} onChangeText={set('heightCm')} keyboardType="number-pad" placeholder="165" className="h-12 rounded-full" />
+        <Input accessibilityLabel={t('setup.heightCm')} value={form.heightCm ?? ''} onChangeText={set('heightCm')} keyboardType="number-pad" placeholder="165" className="h-12 rounded-full" />
       </Field>
       <Field label={t('setup.about')}>
-        <Input value={form.about ?? ''} onChangeText={set('about')} multiline className="min-h-28 rounded-2xl py-3" textAlignVertical="top" />
+        <Input accessibilityLabel={t('setup.about')} value={form.about ?? ''} onChangeText={set('about')} multiline className="min-h-28 rounded-2xl py-3" textAlignVertical="top" />
       </Field>
 
       <View className="gap-3">
