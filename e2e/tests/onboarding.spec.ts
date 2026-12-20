@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 import { liveMember, signIn, tab } from './helpers';
 
@@ -46,4 +47,13 @@ test('a new member makes a profile and sends it for review', async ({ page }) =>
   await expect(page.getByText('Draft, not visible yet')).toBeVisible();
   await page.getByRole('button', { name: 'Send for review' }).click();
   await expect(page.getByText('Being reviewed')).toBeVisible();
+
+  // Photos: picked, shrunk in the browser, uploaded, then shown back through a signed link.
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add photo' }).click();
+  await (await chooser).setFiles(fileURLToPath(new URL('./fixtures/photo.jpg', import.meta.url)));
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(0);
 });

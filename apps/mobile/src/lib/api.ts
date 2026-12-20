@@ -14,15 +14,16 @@ export class ApiError extends Error {
 }
 
 // Calls the suba.lk API as the signed-in member. Native sends the stored session cookie; web uses the browser's.
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+// `form` sends multipart data (an upload) instead of JSON.
+export async function api<T>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const res = await fetch(`${API_URL}/api${path}`, {
     method: init.method ?? 'GET',
     credentials: 'include',
     headers: {
-      'content-type': 'application/json',
+      ...(init.form ? {} : { 'content-type': 'application/json' }),
       ...(Platform.OS === 'web' ? {} : { cookie: await authClient.getCookie() }),
     },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    body: init.form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error ?? 'request_failed', data);

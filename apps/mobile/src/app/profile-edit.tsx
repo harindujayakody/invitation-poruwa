@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { ConsentCheck } from '@/components/consent-check';
+import { PhotoManager } from '@/components/photo-manager';
 import { api, ApiError } from '@/lib/api';
 import type { MyProfile } from '@/lib/profile';
 import { cn } from '@/lib/utils';
@@ -180,6 +181,9 @@ export default function ProfileEdit() {
       <Field label={t('setup.about')}>
         <Input accessibilityLabel={t('setup.about')} value={form.about ?? ''} onChangeText={set('about')} multiline className="min-h-28 rounded-2xl py-3" textAlignVertical="top" />
       </Field>
+
+      {/* Uploads need a saved profile to attach to. */}
+      {form.id ? <PhotoManager /> : <Text variant="muted">{t('photos.saveFirst')}</Text>}
 
       <View className="gap-3">
         <Text variant="h3">{t('setup.promptsTitle')}</Text>

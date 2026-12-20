@@ -90,6 +90,14 @@
         {
           "color": "#C2185B"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "suba.lk uses your photos so you can add them to your profile. They stay private until you share them in a chat.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

@@ -20,12 +20,20 @@ const findConversation = async (db: Db, a: string, b: string) => {
   return (await db.select().from(conversation).where(and(eq(conversation.profileA, p.profileA), eq(conversation.profileB, p.profileB))))[0];
 };
 
-// Photos and horoscope each open only when both sides have shared them.
+// Photos open only when both sides have shared them.
 function sharing(c: typeof conversation.$inferSelect, me: string) {
   const a = c.profileA === me;
-  const mine = { photos: a ? c.aSharesPhotos : c.bSharesPhotos, horoscope: a ? c.aSharesHoroscope : c.bSharesHoroscope };
-  const theirs = { photos: a ? c.bSharesPhotos : c.aSharesPhotos, horoscope: a ? c.bSharesHoroscope : c.aSharesHoroscope };
-  return { mine, theirs, photos: mine.photos && theirs.photos, horoscope: mine.horoscope && theirs.horoscope };
+  const mine = { photos: a ? c.aSharesPhotos : c.bSharesPhotos };
+  const theirs = { photos: a ? c.bSharesPhotos : c.aSharesPhotos };
+  return { mine, theirs, photos: mine.photos && theirs.photos };
+}
+
+// What two profiles share with each other in their chat, or null when there's no chat or a block either way.
+export async function sharedWith(db: Db, me: string, other: string) {
+  const convo = await findConversation(db, me, other);
+  if (!convo) return null;
+  const [ok] = await db.select({ id: profile.id }).from(profile).where(and(eq(profile.id, other), notBlocked(me)));
+  return ok ? sharing(convo, me) : null;
 }
 
 // Profiles I may still see: live and not blocked either way.
@@ -143,7 +151,7 @@ export function chatRoutes(db: Db) {
     });
   });
 
-  // Turn my photo or horoscope sharing on or off for this chat.
+  // Turn my photo sharing on or off for this chat.
   app.put('/:id/sharing', async (c) => {
     const me = c.get('me').id;
     const convo = await myConversation(me, c.req.param('id'));
@@ -153,7 +161,6 @@ export function chatRoutes(db: Db) {
     const a = convo.profileA === me;
     const set: Partial<typeof conversation.$inferInsert> = {};
     if (parsed.data.photos !== undefined) set[a ? 'aSharesPhotos' : 'bSharesPhotos'] = parsed.data.photos;
-    if (parsed.data.horoscope !== undefined) set[a ? 'aSharesHoroscope' : 'bSharesHoroscope'] = parsed.data.horoscope;
     if (!Object.keys(set).length) return c.json(sharing(convo, me));
     const [row] = await db.update(conversation).set(set).where(eq(conversation.id, convo.id)).returning();
     return c.json(sharing(row, me));

@@ -13,6 +13,7 @@ import {
   message,
   paymentOrder,
   profile,
+  profilePhoto,
   profilePrompt,
   pushToken,
   report,
@@ -24,14 +25,16 @@ import {
 } from './db/schema';
 import { billingRoutes } from './billing';
 import { adRoutes, savedSearchRoutes } from './ads';
+import { photoKeysOf, photoRoutes } from './photos';
 import { pushRoutes } from './push';
+import { storeFromEnv, type Store } from './storage';
 import { suggestionRoutes } from './suggestions';
 import { chatRoutes } from './chats';
 import { kycRoutes, moderationRoutes } from './moderation';
 import { profileRoutes } from './profiles';
 import { blockRoutes, reportRoutes } from './safety';
 
-export function createApp(auth: Auth, db: Db) {
+export function createApp(auth: Auth, db: Db, store: Store | null = storeFromEnv()) {
   const app = new Hono<{ Variables: { user: Auth['$Infer']['Session']['user'] | null } }>();
 
   app.use(
@@ -94,6 +97,7 @@ export function createApp(auth: Auth, db: Db) {
       consent: (await db.select().from(consent).where(eq(consent.userId, me.id)))[0] ?? null,
       profiles,
       prompts: await mine(db.select().from(profilePrompt).where(inArray(profilePrompt.profileId, ids))),
+      photos: await mine(db.select({ id: profilePhoto.id, createdAt: profilePhoto.createdAt }).from(profilePhoto).where(inArray(profilePhoto.profileId, ids))),
       idChecks: await db.select({ provider: kycCheck.provider, result: kycCheck.result, checkedAt: kycCheck.checkedAt }).from(kycCheck).where(eq(kycCheck.userId, me.id)),
       savedSearches: await db.select().from(savedSearch).where(eq(savedSearch.userId, me.id)),
       messagesSent: own ? await db.select().from(message).where(eq(message.senderProfileId, own)) : [],
@@ -115,11 +119,15 @@ export function createApp(auth: Auth, db: Db) {
     const me = c.get('user');
     if (!me) return c.json({ error: 'unauthorized' }, 401);
     if (me.role === 'moderator' || me.role === 'admin') return c.json({ error: 'staff_account' }, 409);
+    // Files first: the rows that name them go with the account.
+    const keys = await photoKeysOf(db, me.id);
+    await store?.remove(keys);
     await db.delete(user).where(eq(user.id, me.id));
     return c.json({ deleted: true });
   });
 
   app.route('/api/profiles', profileRoutes(db));
+  app.route('/api/photos', photoRoutes(db, store));
   app.route('/api/moderation', moderationRoutes(db));
   app.route('/api/kyc', kycRoutes(db));
   app.route('/api/ads', adRoutes(db));

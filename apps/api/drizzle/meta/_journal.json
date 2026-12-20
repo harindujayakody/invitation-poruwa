@@ -78,6 +78,13 @@
       "when": 1797771832497,
       "tag": "0010_samples_caste_suggestions_push",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797774915158,
+      "tag": "0011_profile_photos_no_horoscope",
+      "breakpoints": true
     }
   ]
 }

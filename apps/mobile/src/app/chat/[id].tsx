@@ -7,7 +7,7 @@ import { Chip } from '@/components/chip';
 import { shortTime, toCard, useApi, type ChatMessage, type Sharing, type Thread } from '@/lib/people';
 import { cn } from '@/lib/utils';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Flag, Images, Moon, SendHorizontal, ShieldAlert, Video } from 'lucide-react-native';
+import { ArrowLeft, Flag, Images, SendHorizontal, ShieldAlert, Video } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
@@ -55,8 +55,8 @@ export default function ChatScreen() {
   const messages = [...data.messages, ...mineNew.filter((m) => !known.has(m.id))];
   const canSend = !!p && !closed;
   const share = sharing ?? data.sharing;
-  const toggleShare = async (key: 'photos' | 'horoscope') => {
-    const next = await api<Sharing>(`/chats/${data.id}/sharing`, { method: 'PUT', body: { [key]: !share.mine[key] } }).catch(() => null);
+  const toggleShare = async () => {
+    const next = await api<Sharing>(`/chats/${data.id}/sharing`, { method: 'PUT', body: { photos: !share.mine.photos } }).catch(() => null);
     if (next) setSharing(next);
   };
 
@@ -110,17 +110,20 @@ export default function ChatScreen() {
             <View className="mb-3 gap-2 rounded-xl border border-border bg-card p-3">
               <Text className="text-sm font-body-semibold">{t('chat.shareTitle')}</Text>
               <View className="flex-row flex-wrap gap-2">
-                <Chip label={t('chat.sharePhotos')} selected={share.mine.photos} onPress={() => toggleShare('photos')} />
-                <Chip label={t('chat.shareHoroscope')} selected={share.mine.horoscope} onPress={() => toggleShare('horoscope')} />
+                <Chip label={t('chat.sharePhotos')} selected={share.mine.photos} onPress={toggleShare} />
               </View>
-              {(['photos', 'horoscope'] as const).map((k) => (
-                <View key={k} className="flex-row items-center gap-2">
-                  <Icon as={k === 'photos' ? Images : Moon} size={16} className={share[k] ? 'text-success' : 'text-muted-foreground'} />
-                  <Text variant="muted" className="flex-1 text-xs">
-                    {share[k] ? t(`chat.${k}Open`) : share.theirs[k] ? t(`chat.${k}TheyShared`, { name: p.name }) : share.mine[k] ? t(`chat.${k}Waiting`, { name: p.name }) : t(`chat.${k}Closed`)}
-                  </Text>
-                </View>
-              ))}
+              <View className="flex-row items-center gap-2">
+                <Icon as={Images} size={16} className={share.photos ? 'text-success' : 'text-muted-foreground'} />
+                <Text variant="muted" className="flex-1 text-xs">
+                  {share.photos
+                    ? t('chat.photosOpen')
+                    : share.theirs.photos
+                      ? t('chat.photosTheyShared', { name: p.name })
+                      : share.mine.photos
+                        ? t('chat.photosWaiting', { name: p.name })
+                        : t('chat.photosClosed')}
+                </Text>
+              </View>
             </View>
           )}
           {messages.map((m) => (

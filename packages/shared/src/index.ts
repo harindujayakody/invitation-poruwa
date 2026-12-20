@@ -25,6 +25,10 @@ export const RELIGIONS = ['buddhist', 'hindu', 'christian', 'catholic', 'muslim'
 export const MOTHER_TONGUES = ['sinhala', 'tamil', 'english', 'other'] as const;
 export const PROFILE_STATUSES = ['draft', 'in_review', 'live', 'paused', 'closed', 'suspended'] as const;
 // Popular Sri Lankan castes. Optional, and shown on an ad only when its owner chooses.
+// A profile has up to MAX_PHOTOS photos, each a JPEG of at most MAX_PHOTO_BYTES.
+export const MAX_PHOTOS = 6;
+export const MAX_PHOTO_BYTES = 2_000_000;
+
 export const CASTES = [
   'govigama',
   'karava',
@@ -100,8 +104,8 @@ export const savedSearchInput = z.object({
 });
 
 export const startChatInput = z.object({ profileId: z.string().min(1).max(64) });
-// Photos and horoscope are shown in a chat only once both sides share them.
-export const shareInput = z.object({ photos: z.boolean().optional(), horoscope: z.boolean().optional() });
+// Photos are shown in a chat only once both sides share them.
+export const shareInput = z.object({ photos: z.boolean() });
 export const pushTokenInput = z.object({
   token: z.string().trim().min(10).max(200),
   platform: z.enum(['ios', 'android']),

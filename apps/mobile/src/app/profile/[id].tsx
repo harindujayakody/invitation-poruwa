@@ -1,5 +1,7 @@
 import { AdTag } from '@/components/ad-tag';
 import { LockedPhoto } from '@/components/locked-photo';
+import { PhotoGallery } from '@/components/photo-gallery';
+import type { Photo } from '@/lib/photos';
 import { Screen } from '@/components/screen';
 import { VerifiedBadges } from '@/components/verified-badges';
 import { Button } from '@/components/ui/button';
@@ -10,7 +12,7 @@ import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth';
 import { toCard, useApi, type PublicProfile } from '@/lib/people';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Flag, LockKeyhole, Mail, MapPin, MessageCircle, Moon, Quote } from 'lucide-react-native';
+import { ArrowLeft, Flag, LockKeyhole, Mail, MapPin, MessageCircle, Quote } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, View } from 'react-native';
@@ -40,6 +42,8 @@ export default function ProfileDetail() {
   const insets = useSafeAreaInsets();
   const { data: session } = authClient.useSession();
   const { data, error } = useApi<PublicProfile>(`/ads/${encodeURIComponent(id)}`);
+  // 403 until both sides share photos in a chat; then the photos replace the placeholder.
+  const { data: shown } = useApi<{ photos: Photo[] }>(session ? `/photos?profileId=${encodeURIComponent(id)}` : null);
   const [busy, setBusy] = React.useState(false);
   const [failure, setFailure] = React.useState<{ text: string; plans?: boolean } | null>(null);
   const p = data ? toCard(data, t) : undefined;
@@ -101,7 +105,11 @@ export default function ProfileDetail() {
   return (
     <Screen edges={['top']} footer={footer} className="gap-7">
       <View>
-        <LockedPhoto name={p.name} tint={p.tint} className="aspect-[4/5] w-full rounded-xl sm:aspect-[16/10]" />
+        {shown?.photos.length ? (
+          <PhotoGallery photos={shown.photos} name={p.name} />
+        ) : (
+          <LockedPhoto name={p.name} tint={p.tint} className="aspect-[4/5] w-full rounded-xl sm:aspect-[16/10]" />
+        )}
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           accessibilityRole="button"
@@ -193,16 +201,6 @@ export default function ProfileDetail() {
           <Text className="leading-6">{p.lookingFor}</Text>
         </Section>
       )}
-
-      <View className="min-h-14 flex-row items-center gap-3 rounded-xl border border-border bg-card p-4">
-        <View className="h-10 w-10 items-center justify-center rounded-full bg-gold-soft">
-          <Icon as={Moon} size={20} className="text-gold" />
-        </View>
-        <View className="flex-1">
-          <Text className="font-body-medium">{t('detail.horoscope')}</Text>
-          <Text variant="muted">{t('detail.horoscopeHint')}</Text>
-        </View>
-      </View>
 
       {!!session && (
         <Pressable onPress={() => router.push(`/report/${p.id}`)} accessibilityRole="button" className="min-h-11 flex-row items-center gap-2 self-start">
