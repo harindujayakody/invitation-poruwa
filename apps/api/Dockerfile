@@ -4,6 +4,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
+# The lockfile lists every workspace, so npm ci needs their manifests.
+COPY apps/mobile/package.json apps/mobile/
 RUN npm ci --omit=dev --workspace @suba/api --include-workspace-root=false
 COPY packages/shared packages/shared
 COPY apps/api apps/api
