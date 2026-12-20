@@ -3,6 +3,7 @@ import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { router, usePathname } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { MessageCircle, Search, UserRound, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
@@ -29,7 +30,7 @@ export const TABS: Record<string, { icon: LucideIcon; label: string }> = {
 const spring = { damping: 18, stiffness: 240 };
 
 // Unread messages, refreshed on every tab switch and each minute. Zero for guests and until the profile is live.
-function useUnread(tabIndex: number, signedIn: boolean) {
+function useUnread(refreshKey: string | number, signedIn: boolean) {
   const [unread, setUnread] = React.useState(0);
   React.useEffect(() => {
     if (!signedIn) return;
@@ -37,7 +38,7 @@ function useUnread(tabIndex: number, signedIn: boolean) {
     load();
     const timer = setInterval(load, 60_000);
     return () => clearInterval(timer);
-  }, [tabIndex, signedIn]);
+  }, [refreshKey, signedIn]);
   return signedIn ? unread : 0;
 }
 
@@ -111,36 +112,66 @@ function TabItem({
   );
 }
 
-// Floating pill bar on phones; a side rail on tablets and desktop.
-export function TabBar({ state, navigateToTab, vertical }: BottomTabBarProps & { vertical: boolean }) {
+// Floating pill bar on phones. On tablets and desktop the root layout shows SideNav instead.
+export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { data: session } = authClient.useSession();
   const unread = useUnread(state.index, !!session);
-  const items = state.routes.map((route, i) => {
-    const focused = state.index === i;
-    const onPress = () => {
-      if (!focused) navigateToTab(route.key);
-    };
-    return <TabItem key={route.key} routeKey={route.key} name={route.name} focused={focused} onPress={onPress} vertical={vertical} badge={route.name === 'messages' ? unread : 0} />;
-  });
-
-  if (vertical) {
-    return (
-      <View className="w-60 gap-1 border-r border-border bg-card px-3" style={{ paddingTop: insets.top + 24 }} accessibilityRole="tablist">
-        <Text className="mb-6 px-4 text-2xl font-heading-bold text-primary">suba.lk</Text>
-        {items}
-      </View>
-    );
-  }
-
   return (
     <View className="bg-background px-4 pt-2" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
       <View
         className="flex-row items-center gap-1 rounded-full border border-border bg-card p-1.5 shadow-lg shadow-primary/15"
         accessibilityRole="tablist"
       >
-        {items}
+        {state.routes.map((route, i) => (
+          <TabItem
+            key={route.key}
+            routeKey={route.key}
+            name={route.name}
+            focused={state.index === i}
+            onPress={() => state.index !== i && navigateToTab(route.key)}
+            vertical={false}
+            badge={route.name === 'messages' ? unread : 0}
+          />
+        ))}
       </View>
+    </View>
+  );
+}
+
+const TAB_PATHS = { index: '/', messages: '/messages', profile: '/profile' } as const;
+
+// Which tab a page belongs to, so the sidebar stays highlighted on inner pages (an ad counts as Browse).
+function tabOf(path: string): keyof typeof TAB_PATHS | null {
+  if (path === '/' || path.startsWith('/profile/')) return 'index';
+  if (path.startsWith('/messages') || path.startsWith('/chat/')) return 'messages';
+  if (['/profile', '/profile-edit', '/plans', '/blocked'].some((p) => path === p)) return 'profile';
+  return null;
+}
+
+// Side rail on tablets and desktop, kept by the root layout on every page so it never disappears or reloads.
+export function SideNav() {
+  const insets = useSafeAreaInsets();
+  const path = usePathname();
+  const { data: session } = authClient.useSession();
+  const unread = useUnread(path, !!session);
+  const current = tabOf(path);
+  return (
+    <View className="w-60 gap-1 border-r border-border bg-card px-3" style={{ paddingTop: insets.top + 24 }} accessibilityRole="tablist">
+      <Pressable onPress={() => router.navigate('/')} accessibilityRole="link" className="mb-6 self-start px-4">
+        <Text className="text-2xl font-heading-bold text-primary">suba.lk</Text>
+      </Pressable>
+      {(Object.keys(TAB_PATHS) as (keyof typeof TAB_PATHS)[]).map((name) => (
+        <TabItem
+          key={name}
+          routeKey={name}
+          name={name}
+          focused={current === name}
+          onPress={() => path !== TAB_PATHS[name] && router.navigate(TAB_PATHS[name])}
+          vertical
+          badge={name === 'messages' ? unread : 0}
+        />
+      ))}
     </View>
   );
 }

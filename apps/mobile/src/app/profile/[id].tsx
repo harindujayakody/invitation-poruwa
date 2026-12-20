@@ -5,6 +5,7 @@ import type { Photo } from '@/lib/photos';
 import { Screen } from '@/components/screen';
 import { VerifiedBadges } from '@/components/verified-badges';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api, ApiError } from '@/lib/api';
@@ -54,7 +55,17 @@ export default function ProfileDetail() {
           {t('detail.unavailable')}
         </Text>
       </Screen>
-    ) : null;
+    ) : (
+      // Same Screen as the loaded page, so the content swaps in without a second fade.
+      <Screen edges={['top']} className="gap-7">
+        <Skeleton className="aspect-[4/5] w-full sm:aspect-[16/10]" />
+        <View className="gap-3">
+          <Skeleton className="h-9 w-2/3" />
+          <Skeleton className="h-4 w-1/3" />
+        </View>
+        <Skeleton className="h-24 w-full" />
+      </Screen>
+    );
   }
 
   // Opens the chat with this ad, starting it if needed. Guests go to sign-in first.

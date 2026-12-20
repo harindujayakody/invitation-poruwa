@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 type ScreenProps = {
@@ -12,8 +12,8 @@ type ScreenProps = {
   footer?: React.ReactNode;
 };
 
-// Every page enters with the same short fade-up, so moving between pages feels like one app on iOS, Android and web.
-export const pageEnter = FadeInDown.duration(280);
+// Every page enters with the same quick, quiet fade. No slide: the sidebar and background stay put, only the content changes.
+export const pageEnter = FadeIn.duration(180);
 
 export function Screen({ children, scroll = true, edges = ['top'], className, footer }: ScreenProps) {
   const body = (

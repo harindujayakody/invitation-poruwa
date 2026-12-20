@@ -7,6 +7,7 @@ import { VerifiedBadges } from '@/components/verified-badges';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { AdTag } from '@/components/ad-tag';
 import { Segmented } from '@/components/segmented';
@@ -291,7 +292,17 @@ export default function BrowseScreen() {
 
       {error ? (
         <Text variant="muted">{t('search.failed')}</Text>
-      ) : data && results.length === 0 ? (
+      ) : !data ? (
+        <View className="-mx-1.5 flex-row flex-wrap gap-y-3">
+          {Array.from({ length: columns * 2 }, (_, i) => (
+            <View key={i} style={{ width: `${100 / columns}%` }} className="gap-2 px-1.5">
+              <Skeleton className="aspect-square w-full" />
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+            </View>
+          ))}
+        </View>
+      ) : results.length === 0 ? (
         <View className="items-center gap-2 rounded-xl border border-dashed border-border p-8">
           <Icon as={Search} size={24} className="text-muted-foreground" />
           <Text variant="muted" className="text-center">

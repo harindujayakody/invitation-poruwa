@@ -10,6 +10,7 @@ import { screen } from '@/lib/analytics';
 import { authClient } from '@/lib/auth';
 import { registerForPush, useNotificationLinks } from '@/lib/notifications';
 import { NAV_THEME } from '@/lib/theme';
+import { SideNav } from '@/components/tab-bar';
 import { PortalHost } from '@rn-primitives/portal';
 import { useFonts } from 'expo-font';
 import { Stack, ThemeProvider, usePathname } from 'expo-router';
@@ -17,6 +18,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import * as React from 'react';
+import { useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 SplashScreen.preventAutoHideAsync();
@@ -26,6 +28,7 @@ export default function RootLayout() {
   const scheme = colorScheme === 'dark' ? 'dark' : 'light';
   const { data: session, isPending } = authClient.useSession();
   const path = usePathname();
+  const wide = useWindowDimensions().width >= 768;
   const userId = session?.user.id;
   useNotificationLinks();
   React.useEffect(() => screen(path), [path]);
@@ -56,6 +59,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={NAV_THEME[scheme]}>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+        <View className="flex-1 flex-row bg-background">
+        {wide && <SideNav />}
+        <View className="flex-1">
         {/* Global push transition for every stack page; pages also fade up on enter (see Screen). */}
         <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right', gestureEnabled: true }}>
           {/* Guests can browse ads and read the legal pages; everything else needs an account. */}
@@ -74,6 +80,8 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Screen name="legal/[doc]" />
         </Stack>
+        </View>
+        </View>
         <PortalHost />
       </ThemeProvider>
     </GestureHandlerRootView>
