@@ -7,29 +7,27 @@ Positioning: Sri Lanka's trusted place to find a life partner. Every profile is 
 ## Principles
 
 1. **Trust before reach.** Phone, ID and a human review before a profile is visible. A smaller, real community beats a big, fake one.
-2. **Profiles, not ads.** Prompts, values, family and lifestyle; verified badges. No word counts or newspaper layout.
-3. **The person stays in control.** Photos and contact details stay private until both sides agree. Families can help, but the person confirms their own profile and every match.
+2. **Ads anyone can read, contact for members.** Browsing is open; names, contacts, photos and horoscope need an account, and photos and horoscope also need both sides to agree.
+3. **The person stays in control.** Photos and horoscope stay private until both sides agree.
 4. **Calm design.** Warm ivory, one deep maroon accent, soft gold only for verified badges. No swiping, streaks or countdowns.
 5. **Sri Lankan by default.** Sinhala, Tamil and English everywhere. Porondam optional. Respectful of every religion and community.
 6. **Safe with sensitive data.** Store as little as possible: KYC results, never ID images. Export and delete on request.
 
 ## What the app does
 
-| Feature | What it does | When |
-|---|---|---|
-| Sign-up | Phone OTP (Sri Lankan or overseas number), one number per account. Passkeys later. | Beta |
-| Profile | Photos, prompts, values, education, work, family, lifestyle, declared marital status | Beta |
-| Family mode | A parent or sibling creates and manages a profile; it stays hidden until the person links their own account and confirms it | Beta |
-| Verification | ID + selfie check by a KYC provider, hard block under 18, human review of every new profile, photo and edit | Beta |
-| Daily matches | 5–10 suggestions a day with a short "why you match" line | Beta |
-| Search | Age, city, religion, language, education, profession, living abroad; saved searches | Beta |
-| Interests and mutual reveal | Send an interest with a note; photos unblur and chat opens only after both accept | Beta |
-| Safe chat | In-app chat; no phone numbers until both choose; scam warnings; report and block everywhere | Beta |
-| Privacy controls | Hide from contacts or cities, pause profile, incognito (paid) | Beta |
-| Paid plans | Gold and Platinum: unlimited interests, who viewed you, advanced filters, incognito, boosts | Launch |
-| Horoscope match | Optional porondam score from birth details | Launch |
-| Video intro and call | 30-second intro; in-app call so families can meet without numbers | After launch |
-| Success stories | Opt-in stories from couples who married | After launch |
+Rethought on 20 Dec 2026: suba.lk is a marriage-proposal board. Anyone can browse; signing up unlocks names and contact; paying lets you post.
+
+| Who | Can do |
+|---|---|
+| Guest (not signed in) | Browse and search every listed ad: age, city, religion, language, marital status, education, job, height, description and prompts. Name, email, photos and horoscope are hidden. Can't message. |
+| Free member (Google or suba.lk phone account) | Everything a guest can, plus names and advertisers' emails without limit. Start chats with 5 people a day. Needs an approved profile to message; it is shown only to the people they write to. |
+| Standard, LKR 500 a month | Post one ad (listed while the plan runs, after the ID check and moderation). Start chats with 25 people a day. |
+| Premium, LKR 999 a month | Post one ad, featured at the top of browse and search. Unlimited chats. |
+
+- **Photos and horoscope** stay private. In a chat, each side chooses to share their photos and their horoscope; each is shown only when both have agreed.
+- **Safety:** report and block on every ad and chat, scam warnings in chat, a moderator reviews every ad and edit.
+- **Payments:** PayHere on the web; Google Play billing in the Android app (later). Paid time is bought ahead and doesn't renew by itself.
+- **Removed for now:** interests, daily matches, family-made profiles, Gold and Platinum (who viewed you, incognito, boosts).
 
 ## Stack
 
@@ -60,14 +58,12 @@ packages/shared  Zod schemas and types used by both
 ## Data model (first cut)
 
 - `users`, `sessions`, `accounts`, `verifications` (better-auth), plus `role` (`member`, `family_manager`, `moderator`, `admin`).
-- `profiles`: `user_id` (the person), `created_by` (may be a family member), `confirmed_at`, `status` (`draft`, `in_review`, `live`, `paused`, `closed`), marital status, birth date, city, religion, languages, education, profession, abroad.
+- `profiles` (one per member; it is their ad once they pay): `status` (`draft`, `in_review`, `live`, `paused`, `closed`, `suspended`), contact email, marital status, birth date, city, religion, languages, education, profession, abroad. Listed publicly only when live and the owner has Standard or Premium.
 - `profile_prompts`, `profile_photos` (original key, blurred key, review status).
 - `preferences`: what the person is looking for.
 - `kyc_checks`: provider, reference, result, checked_at. No ID images.
 - `moderation_items`: what was reviewed, decision, moderator, reason.
-- `daily_matches`: member, suggested profile, score, reason, date.
-- `interests`: from, to, note, status. A mutual accept creates a `conversations` row.
-- `conversations`, `messages` (with scam flag), `reports`, `blocks`, `profile_views`.
+- `conversations` (with each side's photo and horoscope consent), `messages` (with scam flag), `reports`, `blocks`.
 - `subscriptions`: plan, source (`app_store`, `play`, `payhere`), period, status.
 - `audit_log`: every moderation and admin action.
 
