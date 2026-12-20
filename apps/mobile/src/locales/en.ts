@@ -1,5 +1,6 @@
 const en = {
   auth: {
+    close: 'Close',
     tagline: 'Verified partner search for Sri Lankans and their families.',
     phoneTitle: 'Your mobile number',
     phoneHint: 'We send a 6-digit code by SMS. Numbers abroad need the country code, like +44.',

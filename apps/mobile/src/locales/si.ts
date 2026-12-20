@@ -3,6 +3,7 @@ import type { Messages } from './en';
 // Draft Sinhala copy: needs a review by a native speaker before release.
 const si: Messages = {
   auth: {
+    close: 'වසන්න',
     tagline: 'ශ්‍රී ලාංකිකයන්ට සහ ඔවුන්ගේ පවුල්වලට තහවුරු කළ විවාහ සහකරු සෙවීම.',
     phoneTitle: 'ඔබේ ජංගම දුරකථන අංකය',
     phoneHint: 'අපි ඉලක්කම් 6ක කේතයක් SMS මගින් එවන්නෙමු. විදේශ අංකවලට රටේ කේතය අවශ්‍යයි, උදා. +44.',
