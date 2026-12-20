@@ -1,11 +1,11 @@
-import { familyProfileInput, hasFeature, profileInput, type ProfileInput } from '@suba/shared';
+import { CONSENT_VERSION, familyProfileInput, hasFeature, profileInput, type ProfileInput } from '@suba/shared';
 import { z } from 'zod';
 import { and, desc, eq, gte, isNull } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context, type Next } from 'hono';
 
 import { planOf } from './billing';
 import type { Db } from './db';
-import { moderationItem, profile, profilePrompt } from './db/schema';
+import { consent, moderationItem, profile, profilePrompt } from './db/schema';
 import { kycStatus } from './moderation';
 
 type Me = { id: string; phoneNumber?: string | null };
@@ -41,6 +41,17 @@ export function profileRoutes(db: Db) {
   });
 
   // My own profile, plus a profile a family member made for my number that waits for me to confirm it.
+  // Profiles hold religion and other sensitive data, so writing one needs the member's recorded consent.
+  const needsConsent = async (c: Context<Env>, next: Next) => {
+    const [agreed] = await db.select().from(consent).where(eq(consent.userId, c.get('user')!.id));
+    if (agreed?.version !== CONSENT_VERSION) return c.json({ error: 'consent_required' }, 409);
+    await next();
+  };
+  app.put('/me', needsConsent);
+  app.post('/managed', needsConsent);
+  app.put('/managed/:id', needsConsent);
+  app.post('/pending/:id/confirm', needsConsent);
+
   app.get('/me', async (c) => {
     const me = c.get('user')!;
     const [own] = await db.select().from(profile).where(eq(profile.userId, me.id));

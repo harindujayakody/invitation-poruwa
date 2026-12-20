@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { ConsentCheck } from '@/components/consent-check';
 import { api, ApiError } from '@/lib/api';
 import type { MyProfile } from '@/lib/profile';
 import { cn } from '@/lib/utils';
-import { familyProfileInput, GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, profileInput, PROMPTS, RELIGIONS, toE164 } from '@suba/shared';
+import { CONSENT_VERSION, familyProfileInput, GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, profileInput, PROMPTS, RELIGIONS, toE164 } from '@suba/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import * as React from 'react';
@@ -52,6 +53,8 @@ export default function ProfileEdit() {
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState<string | null>(null);
+  const [askConsent, setAskConsent] = React.useState(false);
+  const [agreed, setAgreed] = React.useState(false);
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   React.useEffect(() => {
@@ -87,9 +90,11 @@ export default function ProfileEdit() {
     setBusy(true);
     setFailed(null);
     try {
+      if (askConsent) await api('/me/consent', { method: 'POST', body: { version: CONSENT_VERSION } });
       await api(family ? '/profiles/managed' : '/profiles/me', { method: family ? 'POST' : 'PUT', body: parsed.data });
       leave();
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'consent_required') setAskConsent(true);
       setFailed(t(`setup.failed.${e instanceof ApiError ? e.code : 'generic'}`, { defaultValue: t('setup.failed.generic') }));
     } finally {
       setBusy(false);
@@ -164,8 +169,9 @@ export default function ProfileEdit() {
       </View>
 
       {Object.keys(errors).length > 0 && <Text className="text-sm text-destructive">{t('setup.fixErrors')}</Text>}
+      {askConsent && <ConsentCheck checked={agreed} onChange={setAgreed} />}
       {failed && <Text className="text-sm text-destructive">{failed}</Text>}
-      <Button size="lg" className="h-12 rounded-full" disabled={busy} onPress={save}>
+      <Button size="lg" className="h-12 rounded-full" disabled={busy || (askConsent && !agreed)} onPress={save}>
         <Text>{busy ? t('setup.saving') : family ? t('setup.createFamily') : t('setup.save')}</Text>
       </Button>
     </Screen>

@@ -4,9 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { ConsentCheck } from '@/components/consent-check';
+import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth';
 import { LANGUAGES } from '@/lib/i18n';
-import { otpCode, phoneNumber, toE164 } from '@suba/shared';
+import { CONSENT_VERSION, otpCode, phoneNumber, toE164 } from '@suba/shared';
 import { HeartHandshake, ShieldCheck } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,10 +22,12 @@ export default function SignIn() {
   const [code, setCode] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [agreed, setAgreed] = React.useState(false);
 
   async function sendCode() {
     const number = toE164(phone);
     if (!phoneNumber.safeParse(number).success) return setError(t('auth.badPhone'));
+    if (!agreed) return setError(t('legal.agreeFirst'));
     setBusy(true);
     setError(null);
     const { error } = await authClient.phoneNumber.sendOtp({ phoneNumber: number });
@@ -38,8 +42,9 @@ export default function SignIn() {
     setError(null);
     const { error } = await authClient.phoneNumber.verify({ phoneNumber: sentTo, code });
     setBusy(false);
-    // On success the session updates and the router guard moves to the app.
-    if (error) setError(t('auth.wrongCode'));
+    if (error) return setError(t('auth.wrongCode'));
+    // The session cookie is set; the router guard moves to the app. If this fails, saving a profile asks again.
+    await api('/me/consent', { method: 'POST', body: { version: CONSENT_VERSION } }).catch(() => undefined);
   }
 
   return (
@@ -73,6 +78,13 @@ export default function SignIn() {
             accessibilityLabel={t('auth.phoneTitle')}
             className="h-12 rounded-full"
             onSubmitEditing={sendCode}
+          />
+          <ConsentCheck
+            checked={agreed}
+            onChange={(v) => {
+              setAgreed(v);
+              setError(null);
+            }}
           />
           {error && <Text className="text-sm text-destructive">{error}</Text>}
           <Button size="lg" className="h-12 rounded-full" disabled={busy} onPress={sendCode}>

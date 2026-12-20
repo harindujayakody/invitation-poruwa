@@ -307,3 +307,12 @@ export const profileView = pgTable(
   },
   (t) => [primaryKey({ columns: [t.viewerProfileId, t.profileId] }), index('profile_view_profile_idx').on(t.profileId, t.viewedAt)],
 );
+
+// A member's agreement to the terms and privacy policy (PDPA consent for religion and other sensitive fields).
+export const consent = pgTable('consent', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  acceptedAt: timestamp('accepted_at').notNull().defaultNow(),
+});
