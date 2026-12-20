@@ -1,19 +1,20 @@
 import { savedSearchInput, searchFilters, type SearchFilters } from '@suba/shared';
 import { and, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { createMiddleware } from 'hono/factory';
 
 import type { Db } from './db';
 import { dailyMatch, profile, profilePrompt, savedSearch } from './db/schema';
 import { ageOn, slDay } from './matching';
 
 type P = typeof profile.$inferSelect;
-type Env = { Variables: { user: { id: string } | null; me: P } };
+export type Env = { Variables: { user: { id: string } | null; me: P } };
 
 const PAGE = 20;
 const MAX_SAVED = 10;
 
 // What one member may see of another: an age, never the birth date, phone number or account ids.
-async function toPublic(db: Db, rows: P[]) {
+export async function toPublic(db: Db, rows: P[]) {
   const ids = rows.map((r) => r.id);
   const prompts = ids.length ? await db.select().from(profilePrompt).where(inArray(profilePrompt.profileId, ids)) : [];
   const today = slDay();
@@ -46,7 +47,7 @@ function yearsBefore(day: string, years: number) {
   return `${Number(y) - years}-${m}-${d}`;
 }
 
-function conditions(me: P, f: Omit<SearchFilters, 'offset'>) {
+export function conditions(me: P, f: Omit<SearchFilters, 'offset'>) {
   const today = slDay();
   const where: (SQL | undefined)[] = [eq(profile.status, 'live'), isNotNull(profile.userId), ne(profile.id, me.id), ne(profile.gender, me.gender)];
   if (f.q) {
@@ -64,11 +65,9 @@ function conditions(me: P, f: Omit<SearchFilters, 'offset'>) {
   return and(...where);
 }
 
-// Search, other members' profiles and daily matches. Only members whose own profile is live can see anyone.
-export function peopleRoutes(db: Db) {
-  const app = new Hono<Env>();
-
-  app.use('*', async (c, next) => {
+// Only members whose own profile is live can see or contact anyone.
+export const liveViewer = (db: Db) =>
+  createMiddleware<Env>(async (c, next) => {
     const user = c.get('user');
     if (!user) return c.json({ error: 'unauthorized' }, 401);
     const [me] = await db.select().from(profile).where(eq(profile.userId, user.id));
@@ -76,6 +75,11 @@ export function peopleRoutes(db: Db) {
     c.set('me', me);
     await next();
   });
+
+// Search, other members' profiles and daily matches.
+export function peopleRoutes(db: Db) {
+  const app = new Hono<Env>();
+  app.use('*', liveViewer(db));
 
   app.get('/search', async (c) => {
     const parsed = searchFilters.safeParse(c.req.query());

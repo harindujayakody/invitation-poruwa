@@ -4,10 +4,10 @@ import { VerifiedBadges } from '@/components/verified-badges';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { profileById } from '@/lib/mock';
-import { toCard, useApi, type PublicProfile } from '@/lib/people';
+import { api, ApiError } from '@/lib/api';
+import { toCard, useApi, type Connection, type PublicProfile } from '@/lib/people';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, Flag, Heart, MapPin, Moon, Quote, UsersRound } from 'lucide-react-native';
+import { ArrowLeft, Check, Flag, Heart, MapPin, MessageCircle, Moon, Quote, UsersRound } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -36,10 +36,11 @@ export default function ProfileDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const [sent, setSent] = React.useState(false);
   const { data, error } = useApi<PublicProfile>(`/people/profiles/${encodeURIComponent(id)}`);
-  // shortcut: Interests and Messages still link to sample profiles until sprint 5; drop this fallback then.
-  const p = data ? toCard(data, t) : error ? profileById(id) : undefined;
+  const link = useApi<Connection>(`/interests/with/${encodeURIComponent(id)}`);
+  const [busy, setBusy] = React.useState(false);
+  const [failure, setFailure] = React.useState<string | null>(null);
+  const p = data ? toCard(data, t) : undefined;
   if (!p) {
     return error ? (
       <Screen edges={['top']}>
@@ -50,17 +51,55 @@ export default function ProfileDetail() {
     ) : null;
   }
 
+  const state = link.data?.state;
+  const sent = state === 'sent';
+  // Sending, accepting or opening the chat, depending on where the two of us stand.
+  const act = async () => {
+    const c = link.data;
+    if (!c) return;
+    if (c.state === 'connected') return router.push(`/chat/${c.conversationId}`);
+    setBusy(true);
+    setFailure(null);
+    try {
+      const r =
+        c.state === 'received'
+          ? await api<{ conversationId: string }>(`/interests/${c.interestId}/accept`, { method: 'POST' })
+          : await api<{ conversationId?: string }>('/interests', { method: 'POST', body: { profileId: id } });
+      if (r.conversationId) router.push(`/chat/${r.conversationId}`);
+      link.reload();
+    } catch (e) {
+      setFailure(e instanceof ApiError && e.code === 'daily_limit' ? t('interests.dailyLimit') : t('common.error'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const label =
+    state === 'connected'
+      ? t('interests.openChat')
+      : state === 'received'
+        ? t('common.acceptInterest')
+        : sent
+          ? t('common.interestSent')
+          : t('common.sendInterest');
+
   const footer = (
-    <View className="border-t border-border bg-background px-5 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
-      <Button size="lg" className="h-14 w-full max-w-3xl self-center rounded-full" disabled={sent} variant={sent ? 'secondary' : 'default'} onPress={() => setSent(true)}>
+    <View className="gap-2 border-t border-border bg-background px-5 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
+      {!!failure && <Text className="text-center text-sm text-destructive">{failure}</Text>}
+      <Button
+        size="lg"
+        className="h-14 w-full max-w-3xl self-center rounded-full"
+        disabled={!state || sent || busy}
+        variant={sent ? 'secondary' : 'default'}
+        onPress={act}
+      >
         {sent ? (
           <Animated.View entering={ZoomIn.springify()}>
             <Icon as={Check} size={20} />
           </Animated.View>
         ) : (
-          <Icon as={Heart} size={20} />
+          <Icon as={state === 'connected' ? MessageCircle : Heart} size={20} />
         )}
-        <Text className="text-base">{sent ? t('common.interestSent') : t('common.sendInterest')}</Text>
+        <Text className="text-base">{label}</Text>
       </Button>
     </View>
   );

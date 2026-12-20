@@ -119,6 +119,8 @@ const en = {
     viewProfile: 'View profile',
     sendInterest: 'Send interest',
     interestSent: 'Interest sent',
+    acceptInterest: 'Accept interest',
+    error: 'Something went wrong. Try again.',
     accept: 'Accept',
     decline: 'Decline',
     back: 'Back',
@@ -199,6 +201,8 @@ const en = {
     chatOpen: 'Chat is open',
     openChat: 'Open chat',
     empty: 'Nothing here yet.',
+    notLive: 'Interests open once your profile is reviewed and live.',
+    dailyLimit: 'You have sent the most interests for today. Try again tomorrow.',
   },
   messages: {
     title: 'Messages',
@@ -211,6 +215,10 @@ const en = {
     report: 'Report',
     block: 'Block',
     videoCall: 'Video call',
+    empty: 'No chats yet. One opens when you both accept an interest.',
+    notLive: 'Chats open once your profile is reviewed and live.',
+    unavailable: 'This member is no longer available, so you can’t send new messages.',
+    you: 'You: {{text}}',
   },
   profile: {
     title: 'My profile',

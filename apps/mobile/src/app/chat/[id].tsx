@@ -2,9 +2,10 @@ import { LockedPhoto } from '@/components/locked-photo';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { conversationById, profileById, type Message } from '@/lib/mock';
+import { api, ApiError } from '@/lib/api';
+import { shortTime, toCard, useApi, type ChatMessage, type Thread } from '@/lib/people';
 import { cn } from '@/lib/utils';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Flag, SendHorizontal, ShieldAlert, Video } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,19 +23,46 @@ function IconButton({ icon, label, onPress, className }: { icon: typeof Video; l
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation();
-  const convo = conversationById(id);
-  const p = convo && profileById(convo.profileId);
-  const [messages, setMessages] = React.useState<Message[]>(convo?.messages ?? []);
+  const { t, i18n } = useTranslation();
+  const { data, error, reload } = useApi<Thread>(`/chats/${encodeURIComponent(id)}`);
+  // Messages I sent that the next poll hasn't brought back yet.
+  const [mineNew, setMineNew] = React.useState<ChatMessage[]>([]);
   const [draft, setDraft] = React.useState('');
+  const [closed, setClosed] = React.useState(false);
   const scroll = React.useRef<ScrollViewInstance>(null);
-  if (!convo || !p) return null;
 
-  const send = () => {
-    const text = draft.trim();
-    if (!text) return;
-    setMessages((m) => [...m, { id: `${Date.now()}`, fromMe: true, text, time: 'now' }]);
+  useFocusEffect(
+    React.useCallback(() => {
+      const timer = setInterval(reload, 5000);
+      return () => clearInterval(timer);
+    }, [reload])
+  );
+
+  if (error === 'not_found') {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center bg-background p-6">
+        <Text variant="muted">{t('detail.unavailable')}</Text>
+      </SafeAreaView>
+    );
+  }
+  if (!data) return null;
+
+  const p = data.profile && toCard(data.profile, t);
+  const known = new Set(data.messages.map((m) => m.id));
+  const messages = [...data.messages, ...mineNew.filter((m) => !known.has(m.id))];
+  const canSend = !!p && !closed;
+
+  const send = async () => {
+    const body = draft.trim();
+    if (!body || !canSend) return;
     setDraft('');
+    try {
+      const m = await api<ChatMessage>(`/chats/${data.id}/messages`, { method: 'POST', body: { body } });
+      setMineNew((x) => [...x, m]);
+    } catch (e) {
+      setDraft(body);
+      if (e instanceof ApiError && e.code === 'unavailable') setClosed(true);
+    }
   };
 
   return (
@@ -42,13 +70,17 @@ export default function ChatScreen() {
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View className="w-full max-w-3xl flex-row items-center gap-2 self-center border-b border-border px-2 py-2">
           <IconButton icon={ArrowLeft} label={t('common.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/messages'))} />
-          <Pressable onPress={() => router.push(`/profile/${p.id}`)} className="flex-1 flex-row items-center gap-3" accessibilityRole="button">
-            <LockedPhoto name={p.name} tint={p.tint} size="sm" locked={false} className="h-10 w-10 rounded-full" />
-            <View>
-              <Text className="font-body-semibold">{p.name}</Text>
-              <Text className="text-xs text-success">{p.lastActive ? t('common.activeAgo', { time: p.lastActive }) : t('common.activeNow')}</Text>
-            </View>
-          </Pressable>
+          {p ? (
+            <Pressable onPress={() => router.push(`/profile/${p.id}`)} className="flex-1 flex-row items-center gap-3" accessibilityRole="button">
+              <LockedPhoto name={p.name} tint={p.tint} size="sm" locked={false} className="h-10 w-10 rounded-full" />
+              <View>
+                <Text className="font-body-semibold">{p.name}</Text>
+                <Text className="text-xs text-muted-foreground">{p.abroad ?? p.city}</Text>
+              </View>
+            </Pressable>
+          ) : (
+            <View className="flex-1" />
+          )}
           <IconButton icon={Video} label={t('messages.videoCall')} />
           <IconButton icon={Flag} label={t('messages.report')} />
         </View>
@@ -66,16 +98,17 @@ export default function ChatScreen() {
               <Text className="text-sm text-gold">{t('messages.safety')}</Text>
             </View>
           </Animated.View>
-          {messages.map((m, i) => (
+          {messages.map((m) => (
             <Animated.View
               key={m.id}
-              entering={FadeInUp.duration(220).delay(i < convo.messages.length ? i * 40 : 0)}
-              className={cn('max-w-[80%] gap-1 rounded-2xl px-4 py-2.5', m.fromMe ? 'self-end rounded-br-md bg-primary' : 'self-start rounded-bl-md border border-border bg-card')}
+              entering={FadeInUp.duration(220)}
+              className={cn('max-w-[80%] gap-1 rounded-2xl px-4 py-2.5', m.mine ? 'self-end rounded-br-md bg-primary' : 'self-start rounded-bl-md border border-border bg-card')}
             >
-              <Text className={m.fromMe ? 'text-primary-foreground' : ''}>{m.text}</Text>
-              <Text className={cn('text-[11px]', m.fromMe ? 'text-primary-foreground/75' : 'text-muted-foreground')}>{m.time}</Text>
+              <Text className={m.mine ? 'text-primary-foreground' : ''}>{m.body}</Text>
+              <Text className={cn('text-[11px]', m.mine ? 'text-primary-foreground/75' : 'text-muted-foreground')}>{shortTime(m.createdAt, i18n.language)}</Text>
             </Animated.View>
           ))}
+          {!canSend && <Text className="mt-2 text-center text-sm text-muted-foreground">{t('messages.unavailable')}</Text>}
         </ScrollView>
 
         <View className="w-full max-w-3xl flex-row items-center gap-2 self-center border-t border-border px-3 py-2">
@@ -85,15 +118,17 @@ export default function ChatScreen() {
             placeholder={t('messages.placeholder')}
             accessibilityLabel={t('messages.placeholder')}
             onSubmitEditing={send}
+            editable={canSend}
+            maxLength={2000}
             returnKeyType="send"
             className="h-12 flex-1 rounded-full bg-card px-5"
           />
           <Pressable
             onPress={send}
-            disabled={!draft.trim()}
+            disabled={!draft.trim() || !canSend}
             accessibilityRole="button"
             accessibilityLabel={t('messages.send')}
-            className={cn('h-12 w-12 items-center justify-center rounded-full bg-primary', !draft.trim() && 'opacity-50')}
+            className={cn('h-12 w-12 items-center justify-center rounded-full bg-primary', (!draft.trim() || !canSend) && 'opacity-50')}
           >
             <Icon as={SendHorizontal} size={20} className="text-primary-foreground" />
           </Pressable>

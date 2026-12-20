@@ -80,3 +80,6 @@ export const savedSearchInput = z.object({
 // Why a daily match was suggested; the app shows each code in the member's language.
 export const MATCH_REASONS = ['same_religion', 'same_language', 'same_city', 'both_abroad', 'close_age'] as const;
 export type MatchReason = (typeof MATCH_REASONS)[number];
+
+export const interestInput = z.object({ profileId: z.string().min(1).max(64), note: z.string().trim().max(300).optional() });
+export const messageInput = z.object({ body: z.string().trim().min(1).max(2000) });

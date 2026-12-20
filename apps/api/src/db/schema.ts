@@ -167,3 +167,55 @@ export const dailyMatch = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day, t.profileId] })],
 );
+
+// An interest from one live profile to another, with an optional note. A declined one stays, so it can't be sent again.
+export const interest = pgTable(
+  'interest',
+  {
+    id: text('id').primaryKey(),
+    fromProfileId: text('from_profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    toProfileId: text('to_profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    note: text('note'),
+    status: text('status', { enum: ['pending', 'accepted', 'declined'] }).notNull().default('pending'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    respondedAt: timestamp('responded_at'),
+  },
+  (t) => [uniqueIndex('interest_pair_unique').on(t.fromProfileId, t.toProfileId), index('interest_to_idx').on(t.toProfileId)],
+);
+
+// Opened when both sides accept. profileA sorts before profileB, so a pair has one conversation.
+export const conversation = pgTable(
+  'conversation',
+  {
+    id: text('id').primaryKey(),
+    profileA: text('profile_a')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    profileB: text('profile_b')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('conversation_pair_unique').on(t.profileA, t.profileB), index('conversation_b_idx').on(t.profileB)],
+);
+
+export const message = pgTable(
+  'message',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversation.id, { onDelete: 'cascade' }),
+    senderProfileId: text('sender_profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 }).notNull().defaultNow(),
+    readAt: timestamp('read_at'),
+  },
+  (t) => [index('message_conversation_idx').on(t.conversationId, t.createdAt)],
+);

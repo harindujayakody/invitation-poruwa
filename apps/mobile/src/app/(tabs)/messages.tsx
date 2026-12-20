@@ -3,14 +3,16 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Screen } from '@/components/screen';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { CONVERSATIONS, profileById } from '@/lib/mock';
+import { shortTime, toCard, useApi, type ChatSummary } from '@/lib/people';
 import { router } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 export default function MessagesScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { data, error } = useApi<ChatSummary[]>('/chats');
   return (
     <Screen>
       <Text variant="h2" className="pt-2">
@@ -21,10 +23,16 @@ export default function MessagesScreen() {
         <Text className="flex-1 text-sm text-success">{t('messages.hint')}</Text>
       </View>
       <View className="gap-2">
-        {CONVERSATIONS.map((c) => {
-          const p = profileById(c.profileId);
-          if (!p) return null;
-          const last = c.messages[c.messages.length - 1];
+        {(error || data?.length === 0) && (
+          <Animated.View entering={FadeIn} className="items-center rounded-xl border border-dashed border-border p-8">
+            <Text variant="muted" className="text-center">
+              {error === 'profile_not_live' ? t('messages.notLive') : error ? t('common.error') : t('messages.empty')}
+            </Text>
+          </Animated.View>
+        )}
+        {data?.map((c) => {
+          const p = toCard(c.profile, t);
+          const preview = c.last ? (c.last.mine ? t('messages.you', { text: c.last.body }) : c.last.body) : t('messages.hint');
           return (
             <PressableScale
               key={c.id}
@@ -33,18 +41,15 @@ export default function MessagesScreen() {
               accessibilityLabel={p.name}
               className="min-h-[76px] flex-row items-center gap-3 rounded-xl border border-border bg-card p-3"
             >
-              <View>
-                <LockedPhoto name={p.name} tint={p.tint} size="sm" locked={false} className="h-14 w-14 rounded-full" />
-                {p.lastActive === null && <View className="absolute bottom-0 right-0 h-4 w-4 rounded-full border-2 border-card bg-success" />}
-              </View>
+              <LockedPhoto name={p.name} tint={p.tint} size="sm" locked={false} className="h-14 w-14 rounded-full" />
               <View className="flex-1 gap-0.5">
                 <View className="flex-row items-center justify-between gap-2">
                   <Text className="font-body-semibold">{p.name}</Text>
-                  <Text className="text-xs text-muted-foreground">{last.time}</Text>
+                  {c.last && <Text className="text-xs text-muted-foreground">{shortTime(c.last.createdAt, i18n.language)}</Text>}
                 </View>
                 <View className="flex-row items-center gap-2">
                   <Text numberOfLines={1} className={c.unread ? 'flex-1 text-sm font-body-medium text-foreground' : 'flex-1 text-sm text-muted-foreground'}>
-                    {last.text}
+                    {preview}
                   </Text>
                   {c.unread > 0 && (
                     <View className="h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5">
