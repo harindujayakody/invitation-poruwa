@@ -1,0 +1,173 @@
+import { Chip } from '@/components/chip';
+import { Screen } from '@/components/screen';
+import { Segmented } from '@/components/segmented';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
+import { Text } from '@/components/ui/text';
+import { api, ApiError } from '@/lib/api';
+import type { MyProfile } from '@/lib/profile';
+import { cn } from '@/lib/utils';
+import { familyProfileInput, GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, profileInput, PROMPTS, RELIGIONS, toE164 } from '@suba/shared';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft } from 'lucide-react-native';
+import * as React from 'react';
+import { useTranslation } from 'react-i18next';
+import { Pressable, View } from 'react-native';
+
+type Form = Record<string, string>;
+const OPTIONAL = ['abroadCountry', 'education', 'profession', 'heightCm', 'about'] as const;
+
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactElement<{ accessibilityLabel?: string }> | React.ReactNode }) {
+  // Inputs take the field's label, so screen readers say more than "text field".
+  const labelled = React.Children.map(children, (c) => (React.isValidElement<{ accessibilityLabel?: string }>(c) && c.type === Input ? React.cloneElement(c, { accessibilityLabel: label }) : c));
+  return (
+    <View className="gap-2">
+      <Text variant="label">{label}</Text>
+      {labelled}
+      {error && <Text className="text-sm text-destructive">{error}</Text>}
+    </View>
+  );
+}
+
+function Choice<T extends string>({ options, value, onChange, label }: { options: readonly T[]; value: string; onChange: (v: T) => void; label: (v: T) => string }) {
+  return (
+    <View className="flex-row flex-wrap gap-2">
+      {options.map((o) => (
+        <Chip key={o} label={label(o)} selected={value === o} onPress={() => onChange(o)} />
+      ))}
+    </View>
+  );
+}
+
+// Back to where the member came from, or to the Profile tab when the form was opened directly.
+const leave = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
+
+// Create or edit my profile (?mode=own), or create one for a family member (?mode=family).
+export default function ProfileEdit() {
+  const { t } = useTranslation();
+  const { mode = 'own' } = useLocalSearchParams<{ mode?: 'own' | 'family' }>();
+  const family = mode === 'family';
+  const [form, setForm] = React.useState<Form>({ gender: 'woman' });
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [busy, setBusy] = React.useState(false);
+  const [failed, setFailed] = React.useState<string | null>(null);
+  const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  React.useEffect(() => {
+    if (family) return;
+    api<{ profile: MyProfile | null }>('/profiles/me').then(({ profile }) => {
+      if (!profile) return;
+      const f: Form = {};
+      for (const [k, v] of Object.entries(profile)) if (typeof v === 'string' || typeof v === 'number') f[k] = String(v);
+      for (const p of profile.prompts) f[`prompt:${p.prompt}`] = p.answer;
+      setForm(f);
+    });
+  }, [family]);
+
+  async function save() {
+    const body = {
+      displayName: form.displayName ?? '',
+      gender: form.gender,
+      birthDate: form.birthDate ?? '',
+      city: form.city ?? '',
+      religion: form.religion,
+      motherTongue: form.motherTongue,
+      maritalStatus: form.maritalStatus,
+      ...Object.fromEntries(OPTIONAL.map((k) => [k, form[k]?.trim() ? (k === 'heightCm' ? Number(form[k]) : form[k].trim()) : null])),
+      prompts: PROMPTS.filter((p) => form[`prompt:${p}`]?.trim()).map((p) => ({ prompt: p, answer: form[`prompt:${p}`].trim() })),
+      ...(family ? { subjectPhone: toE164(form.subjectPhone ?? '') } : {}),
+    };
+    const parsed = (family ? familyProfileInput : profileInput).safeParse(body);
+    if (!parsed.success) {
+      setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), t(`setup.errors.${String(i.path[0])}`, { defaultValue: t('setup.errors.generic') })])));
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    setFailed(null);
+    try {
+      await api(family ? '/profiles/managed' : '/profiles/me', { method: family ? 'POST' : 'PUT', body: parsed.data });
+      leave();
+    } catch (e) {
+      setFailed(t(`setup.failed.${e instanceof ApiError ? e.code : 'generic'}`, { defaultValue: t('setup.failed.generic') }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Screen edges={['top', 'bottom']}>
+      <View className="flex-row items-center gap-2 pt-2">
+        <Pressable onPress={leave} accessibilityRole="button" accessibilityLabel={t('common.back')} className="h-11 w-11 items-center justify-center rounded-full active:bg-muted">
+          <Icon as={ArrowLeft} size={22} />
+        </Pressable>
+        <Text variant="h2" className="flex-1">
+          {family ? t('setup.familyTitle') : t('setup.title')}
+        </Text>
+      </View>
+      <Text variant="muted">{family ? t('setup.familyIntro') : t('setup.intro')}</Text>
+
+      {family && (
+        <Field label={t('setup.subjectPhone')} error={errors.subjectPhone}>
+          <Input value={form.subjectPhone ?? ''} onChangeText={set('subjectPhone')} keyboardType="phone-pad" placeholder="077 123 4567" className="h-12 rounded-full" />
+          <Text variant="muted">{t('setup.subjectPhoneHint')}</Text>
+        </Field>
+      )}
+
+      <Field label={t('setup.displayName')} error={errors.displayName}>
+        <Input value={form.displayName ?? ''} onChangeText={set('displayName')} className="h-12 rounded-full" />
+      </Field>
+      <Field label={t('setup.gender')}>
+        <Segmented options={GENDERS.map((g) => ({ value: g, label: t(`setup.genders.${g}`) }))} value={form.gender} onChange={set('gender')} />
+      </Field>
+      <Field label={t('setup.birthDate')} error={errors.birthDate}>
+        <Input value={form.birthDate ?? ''} onChangeText={set('birthDate')} placeholder="1996-04-12" keyboardType="numbers-and-punctuation" className="h-12 rounded-full" />
+      </Field>
+      <Field label={t('setup.city')} error={errors.city}>
+        <Input value={form.city ?? ''} onChangeText={set('city')} placeholder="Kandy" className="h-12 rounded-full" />
+      </Field>
+      <Field label={t('setup.abroadCountry')}>
+        <Input value={form.abroadCountry ?? ''} onChangeText={set('abroadCountry')} placeholder={t('setup.abroadHint')} className="h-12 rounded-full" />
+      </Field>
+      <Field label={t('setup.religion')} error={errors.religion}>
+        <Choice options={RELIGIONS} value={form.religion} onChange={set('religion')} label={(v) => t(`setup.religions.${v}`)} />
+      </Field>
+      <Field label={t('setup.motherTongue')} error={errors.motherTongue}>
+        <Choice options={MOTHER_TONGUES} value={form.motherTongue} onChange={set('motherTongue')} label={(v) => t(`setup.tongues.${v}`)} />
+      </Field>
+      <Field label={t('setup.maritalStatus')} error={errors.maritalStatus}>
+        <Choice options={MARITAL_STATUSES} value={form.maritalStatus} onChange={set('maritalStatus')} label={(v) => t(`setup.marital.${v}`)} />
+      </Field>
+      <Field label={t('setup.education')}>
+        <Input value={form.education ?? ''} onChangeText={set('education')} className="h-12 rounded-full" />
+      </Field>
+      <Field label={t('setup.profession')}>
+        <Input value={form.profession ?? ''} onChangeText={set('profession')} className="h-12 rounded-full" />
+      </Field>
+      <Field label={t('setup.heightCm')} error={errors.heightCm}>
+        <Input value={form.heightCm ?? ''} onChangeText={set('heightCm')} keyboardType="number-pad" placeholder="165" className="h-12 rounded-full" />
+      </Field>
+      <Field label={t('setup.about')}>
+        <Input value={form.about ?? ''} onChangeText={set('about')} multiline className="min-h-28 rounded-2xl py-3" textAlignVertical="top" />
+      </Field>
+
+      <View className="gap-3">
+        <Text variant="h3">{t('setup.promptsTitle')}</Text>
+        <Text variant="muted">{t('setup.promptsHint')}</Text>
+        {PROMPTS.map((p) => (
+          <View key={p} className={cn('gap-2 rounded-xl border border-border bg-card p-4', form[`prompt:${p}`] && 'border-primary/40 bg-secondary/40')}>
+            <Text className="font-body-semibold text-primary">{t(`setup.prompts.${p}`)}</Text>
+            <Input value={form[`prompt:${p}`] ?? ''} onChangeText={set(`prompt:${p}`)} accessibilityLabel={t(`setup.prompts.${p}`)} multiline className="min-h-16 rounded-xl py-2" textAlignVertical="top" />
+          </View>
+        ))}
+      </View>
+
+      {Object.keys(errors).length > 0 && <Text className="text-sm text-destructive">{t('setup.fixErrors')}</Text>}
+      {failed && <Text className="text-sm text-destructive">{failed}</Text>}
+      <Button size="lg" className="h-12 rounded-full" disabled={busy} onPress={save}>
+        <Text>{busy ? t('setup.saving') : family ? t('setup.createFamily') : t('setup.save')}</Text>
+      </Button>
+    </Screen>
+  );
+}

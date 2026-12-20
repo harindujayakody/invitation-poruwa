@@ -18,3 +18,40 @@ export function toE164(input: string): string {
   if (/^0?7\d{8}$/.test(digits)) return `+94${digits.replace(/^0/, '')}`;
   return digits;
 }
+
+export const GENDERS = ['woman', 'man'] as const;
+export const MARITAL_STATUSES = ['never_married', 'divorced', 'widowed', 'separated'] as const;
+export const RELIGIONS = ['buddhist', 'hindu', 'christian', 'catholic', 'muslim', 'other', 'none'] as const;
+export const MOTHER_TONGUES = ['sinhala', 'tamil', 'english', 'other'] as const;
+export const PROFILE_STATUSES = ['draft', 'in_review', 'live', 'paused', 'closed'] as const;
+export const PROMPTS = ['perfect_sunday', 'i_value', 'family_is', 'looking_for', 'fun_fact'] as const;
+
+// Members must be 18+; the ID check confirms this later.
+const adultBirthDate = z.iso.date().refine((d) => {
+  const age = (Date.now() - new Date(d).getTime()) / (365.25 * 24 * 3600 * 1000);
+  return age >= 18 && age < 100;
+}, 'Members must be 18 or older');
+
+export const profileInput = z.object({
+  displayName: z.string().trim().min(2).max(40),
+  gender: z.enum(GENDERS),
+  birthDate: adultBirthDate,
+  city: z.string().trim().min(2).max(60),
+  abroadCountry: z.string().trim().max(60).nullish(),
+  religion: z.enum(RELIGIONS),
+  motherTongue: z.enum(MOTHER_TONGUES),
+  maritalStatus: z.enum(MARITAL_STATUSES),
+  education: z.string().trim().max(120).nullish(),
+  profession: z.string().trim().max(80).nullish(),
+  heightCm: z.number().int().min(120).max(230).nullish(),
+  about: z.string().trim().max(1000).nullish(),
+  prompts: z
+    .array(z.object({ prompt: z.enum(PROMPTS), answer: z.string().trim().min(1).max(300) }))
+    .max(5)
+    .refine((p) => new Set(p.map((x) => x.prompt)).size === p.length, 'Each prompt once')
+    .default([]),
+});
+export type ProfileInput = z.infer<typeof profileInput>;
+
+// A family member creating a profile for someone names that person's phone; the person confirms it on sign-in.
+export const familyProfileInput = profileInput.extend({ subjectPhone: phoneNumber });

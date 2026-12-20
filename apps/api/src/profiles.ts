@@ -1,0 +1,157 @@
+import { familyProfileInput, profileInput, type ProfileInput } from '@suba/shared';
+import { and, eq, isNull } from 'drizzle-orm';
+import { Hono } from 'hono';
+
+import type { Db } from './db';
+import { profile, profilePrompt } from './db/schema';
+
+type Me = { id: string; phoneNumber?: string | null };
+type Env = { Variables: { user: Me | null } };
+
+function fields(input: ProfileInput) {
+  const { prompts: _prompts, ...rest } = input;
+  return rest;
+}
+
+export function profileRoutes(db: Db) {
+  const app = new Hono<Env>();
+
+  async function withPrompts(row: typeof profile.$inferSelect) {
+    const prompts = await db
+      .select({ prompt: profilePrompt.prompt, answer: profilePrompt.answer })
+      .from(profilePrompt)
+      .where(eq(profilePrompt.profileId, row.id));
+    return { ...row, prompts };
+  }
+
+  async function savePrompts(profileId: string, prompts: ProfileInput['prompts']) {
+    await db.delete(profilePrompt).where(eq(profilePrompt.profileId, profileId));
+    if (prompts.length) await db.insert(profilePrompt).values(prompts.map((p) => ({ profileId, ...p })));
+  }
+
+  app.use('*', async (c, next) => {
+    if (!c.get('user')) return c.json({ error: 'unauthorized' }, 401);
+    await next();
+  });
+
+  // My own profile, plus a profile a family member made for my number that waits for me to confirm it.
+  app.get('/me', async (c) => {
+    const me = c.get('user')!;
+    const [own] = await db.select().from(profile).where(eq(profile.userId, me.id));
+    const [pending] = me.phoneNumber
+      ? await db
+          .select()
+          .from(profile)
+          .where(and(eq(profile.subjectPhone, me.phoneNumber), isNull(profile.userId)))
+      : [];
+    return c.json({ profile: own ? await withPrompts(own) : null, pending: pending ? await withPrompts(pending) : null });
+  });
+
+  // Create or update my own profile.
+  app.put('/me', async (c) => {
+    const me = c.get('user')!;
+    const parsed = profileInput.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid', issues: parsed.error.issues }, 400);
+    if (!me.phoneNumber) return c.json({ error: 'phone_required' }, 400);
+
+    const [own] = await db.select().from(profile).where(eq(profile.userId, me.id));
+    let id = own?.id;
+    if (own) {
+      // An edit to a reviewed profile goes back to review.
+      const status = own.status === 'live' || own.status === 'in_review' ? 'in_review' : own.status;
+      await db.update(profile).set({ ...fields(parsed.data), status, updatedAt: new Date() }).where(eq(profile.id, own.id));
+    } else {
+      const [taken] = await db.select({ id: profile.id }).from(profile).where(eq(profile.subjectPhone, me.phoneNumber));
+      if (taken) return c.json({ error: 'pending_family_profile' }, 409);
+      id = crypto.randomUUID();
+      await db.insert(profile).values({
+        id,
+        userId: me.id,
+        createdBy: me.id,
+        subjectPhone: me.phoneNumber,
+        confirmedAt: new Date(),
+        ...fields(parsed.data),
+      });
+    }
+    await savePrompts(id!, parsed.data.prompts);
+    const [row] = await db.select().from(profile).where(eq(profile.id, id!));
+    return c.json(await withPrompts(row), own ? 200 : 201);
+  });
+
+  // Send my confirmed profile for human review.
+  app.post('/me/submit', async (c) => {
+    const me = c.get('user')!;
+    const [own] = await db.select().from(profile).where(eq(profile.userId, me.id));
+    if (!own) return c.json({ error: 'not_found' }, 404);
+    if (own.status !== 'draft') return c.json({ error: 'already_submitted' }, 409);
+    await db.update(profile).set({ status: 'in_review', updatedAt: new Date() }).where(eq(profile.id, own.id));
+    return c.json({ status: 'in_review' });
+  });
+
+  // Confirm a profile a family member made for my number. It becomes mine; it stays a draft until I submit it.
+  app.post('/pending/:id/confirm', async (c) => {
+    const me = c.get('user')!;
+    const [own] = await db.select({ id: profile.id }).from(profile).where(eq(profile.userId, me.id));
+    if (own) return c.json({ error: 'already_has_profile' }, 409);
+    const updated = await db
+      .update(profile)
+      .set({ userId: me.id, confirmedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(profile.id, c.req.param('id')), eq(profile.subjectPhone, me.phoneNumber ?? ''), isNull(profile.userId)))
+      .returning({ id: profile.id });
+    if (!updated.length) return c.json({ error: 'not_found' }, 404);
+    return c.json({ confirmed: true });
+  });
+
+  // Turn down a profile a family member made for my number. It is deleted.
+  app.post('/pending/:id/decline', async (c) => {
+    const me = c.get('user')!;
+    const deleted = await db
+      .delete(profile)
+      .where(and(eq(profile.id, c.req.param('id')), eq(profile.subjectPhone, me.phoneNumber ?? ''), isNull(profile.userId)))
+      .returning({ id: profile.id });
+    if (!deleted.length) return c.json({ error: 'not_found' }, 404);
+    return c.json({ declined: true });
+  });
+
+  // Profiles I made for family members.
+  app.get('/managed', async (c) => {
+    const me = c.get('user')!;
+    const rows = await db.select().from(profile).where(eq(profile.createdBy, me.id));
+    const others = rows.filter((r) => r.userId !== me.id);
+    return c.json(await Promise.all(others.map(withPrompts)));
+  });
+
+  app.post('/managed', async (c) => {
+    const me = c.get('user')!;
+    const parsed = familyProfileInput.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid', issues: parsed.error.issues }, 400);
+    const { subjectPhone, ...input } = parsed.data;
+    if (subjectPhone === me.phoneNumber) return c.json({ error: 'use_own_profile' }, 400);
+    const [taken] = await db.select({ id: profile.id }).from(profile).where(eq(profile.subjectPhone, subjectPhone));
+    if (taken) return c.json({ error: 'phone_has_profile' }, 409);
+    const id = crypto.randomUUID();
+    await db.insert(profile).values({ id, userId: null, createdBy: me.id, subjectPhone, ...fields(input) });
+    await savePrompts(id, input.prompts);
+    const [row] = await db.select().from(profile).where(eq(profile.id, id));
+    return c.json(await withPrompts(row), 201);
+  });
+
+  // A family member can keep editing a profile they made; the person sees the edits and can change them too.
+  app.put('/managed/:id', async (c) => {
+    const me = c.get('user')!;
+    const parsed = profileInput.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'invalid', issues: parsed.error.issues }, 400);
+    const [row] = await db
+      .select()
+      .from(profile)
+      .where(and(eq(profile.id, c.req.param('id')), eq(profile.createdBy, me.id)));
+    if (!row || row.userId === me.id) return c.json({ error: 'not_found' }, 404);
+    const status = row.status === 'live' || row.status === 'in_review' ? 'in_review' : row.status;
+    await db.update(profile).set({ ...fields(parsed.data), status, updatedAt: new Date() }).where(eq(profile.id, row.id));
+    await savePrompts(row.id, parsed.data.prompts);
+    const [updated] = await db.select().from(profile).where(eq(profile.id, row.id));
+    return c.json(await withPrompts(updated));
+  });
+
+  return app;
+}
