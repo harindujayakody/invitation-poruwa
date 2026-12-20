@@ -1,6 +1,7 @@
 import { LockedPhoto } from '@/components/locked-photo';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { api, ApiError } from '@/lib/api';
 import { Chip } from '@/components/chip';
@@ -48,7 +49,21 @@ export default function ChatScreen() {
       </SafeAreaView>
     );
   }
-  if (!data) return null;
+  if (!data) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-background">
+        <View className="w-full max-w-3xl flex-row items-center gap-3 self-center border-b border-border px-4 py-3">
+          <Skeleton className="h-10 w-10 rounded-full" />
+          <Skeleton className="h-4 w-32" />
+        </View>
+        <View className="w-full max-w-3xl gap-3 self-center p-4">
+          <Skeleton className="h-10 w-1/2 rounded-2xl" />
+          <Skeleton className="h-10 w-2/5 self-end rounded-2xl" />
+          <Skeleton className="h-10 w-3/5 rounded-2xl" />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   const p = data.profile && toCard(data.profile, t);
   const known = new Set(data.messages.map((m) => m.id));
