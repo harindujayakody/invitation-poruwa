@@ -55,3 +55,28 @@ export type ProfileInput = z.infer<typeof profileInput>;
 
 // A family member creating a profile for someone names that person's phone; the person confirms it on sign-in.
 export const familyProfileInput = profileInput.extend({ subjectPhone: phoneNumber });
+
+// Search filters, sent as query parameters. Lists are comma-separated.
+const list = <T extends readonly [string, ...string[]]>(values: T) =>
+  z.preprocess((v) => (typeof v === 'string' ? v.split(',').filter(Boolean) : v), z.array(z.enum(values)).max(values.length)).optional();
+export const searchFilters = z.object({
+  q: z.string().trim().max(60).optional(),
+  ageMin: z.coerce.number().int().min(18).max(99).optional(),
+  ageMax: z.coerce.number().int().min(18).max(99).optional(),
+  religion: list(RELIGIONS),
+  motherTongue: list(MOTHER_TONGUES),
+  maritalStatus: list(MARITAL_STATUSES),
+  city: z.string().trim().max(60).optional(),
+  abroad: z.enum(['yes', 'no']).optional(),
+  offset: z.coerce.number().int().min(0).max(10_000).default(0),
+});
+export type SearchFilters = z.infer<typeof searchFilters>;
+
+export const savedSearchInput = z.object({
+  name: z.string().trim().min(1).max(40),
+  filters: searchFilters.omit({ offset: true }),
+});
+
+// Why a daily match was suggested; the app shows each code in the member's language.
+export const MATCH_REASONS = ['same_religion', 'same_language', 'same_city', 'both_abroad', 'close_age'] as const;
+export type MatchReason = (typeof MATCH_REASONS)[number];

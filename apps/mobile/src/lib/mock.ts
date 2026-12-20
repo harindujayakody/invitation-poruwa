@@ -10,7 +10,7 @@ export type Profile = {
   abroad?: string;
   religion: string;
   motherTongue: string;
-  heightCm: number;
+  heightCm?: number;
   education: string;
   profession: string;
   maritalStatus: string;
@@ -20,7 +20,7 @@ export type Profile = {
   lookingFor: string;
   badges: Badge[];
   reasons: string[];
-  lastActive: string | null; // null = active now
+  lastActive?: string | null; // null = active now; not tracked for real profiles yet
   tint: number; // index into PHOTO_TINTS for the locked-photo tile
   managedBy?: string;
 };
