@@ -1,10 +1,10 @@
 import { savedSearchInput, searchFilters, type SearchFilters } from '@suba/shared';
-import { and, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 
 import type { Db } from './db';
-import { dailyMatch, profile, profilePrompt, savedSearch } from './db/schema';
+import { block, dailyMatch, profile, profilePrompt, savedSearch } from './db/schema';
 import { ageOn, slDay } from './matching';
 
 type P = typeof profile.$inferSelect;
@@ -39,6 +39,10 @@ export async function toPublic(db: Db, rows: P[]) {
   }));
 }
 
+// True when neither profile has blocked the other.
+export const notBlocked = (meId: string, other: AnyColumn = profile.id) =>
+  sql`not exists (select 1 from ${block} where (${block.blockerId} = ${meId} and ${block.blockedId} = ${other}) or (${block.blockerId} = ${other} and ${block.blockedId} = ${meId}))`;
+
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 // YYYY-MM-DD of the day someone turned (or turns) `years` old, counted back from `day`.
@@ -49,7 +53,7 @@ function yearsBefore(day: string, years: number) {
 
 export function conditions(me: P, f: Omit<SearchFilters, 'offset'>) {
   const today = slDay();
-  const where: (SQL | undefined)[] = [eq(profile.status, 'live'), isNotNull(profile.userId), ne(profile.id, me.id), ne(profile.gender, me.gender)];
+  const where: (SQL | undefined)[] = [eq(profile.status, 'live'), isNotNull(profile.userId), ne(profile.id, me.id), ne(profile.gender, me.gender), notBlocked(me.id)];
   if (f.q) {
     const q = `%${escapeLike(f.q)}%`;
     where.push(or(ilike(profile.displayName, q), ilike(profile.profession, q), ilike(profile.city, q)));
@@ -113,7 +117,7 @@ export function peopleRoutes(db: Db) {
       .select({ p: profile, reasons: dailyMatch.reasons })
       .from(dailyMatch)
       .innerJoin(profile, eq(profile.id, dailyMatch.profileId))
-      .where(and(eq(dailyMatch.userId, me.userId!), eq(dailyMatch.day, latest.day), eq(profile.status, 'live')))
+      .where(and(eq(dailyMatch.userId, me.userId!), eq(dailyMatch.day, latest.day), eq(profile.status, 'live'), notBlocked(me.id)))
       .orderBy(desc(dailyMatch.score));
     const people = await toPublic(db, rows.map((r) => r.p));
     return c.json({ day: latest.day, matches: people.map((p, i) => ({ ...p, reasons: rows[i].reasons })) });

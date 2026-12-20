@@ -1,4 +1,4 @@
-import { GENDERS, MARITAL_STATUSES, MATCH_REASONS, MOTHER_TONGUES, PROFILE_STATUSES, PROMPTS, RELIGIONS } from '@suba/shared';
+import { GENDERS, MARITAL_STATUSES, MATCH_REASONS, MOTHER_TONGUES, PROFILE_STATUSES, PROMPTS, RELIGIONS, REPORT_REASONS } from '@suba/shared';
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // better-auth's core tables, plus the phone-number plugin's columns and our role.
@@ -129,7 +129,7 @@ export const moderationItem = pgTable(
     moderatorId: text('moderator_id')
       .notNull()
       .references(() => user.id),
-    decision: text('decision', { enum: ['approved', 'rejected'] }).notNull(),
+    decision: text('decision', { enum: ['approved', 'rejected', 'suspended'] }).notNull(),
     reason: text('reason'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -218,4 +218,40 @@ export const message = pgTable(
     readAt: timestamp('read_at'),
   },
   (t) => [index('message_conversation_idx').on(t.conversationId, t.createdAt)],
+);
+
+// A block hides the two profiles from each other everywhere, whoever made it.
+export const block = pgTable(
+  'block',
+  {
+    blockerId: text('blocker_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    blockedId: text('blocked_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] }), index('block_blocked_idx').on(t.blockedId)],
+);
+
+// A member's report about another profile, for moderators.
+export const report = pgTable(
+  'report',
+  {
+    id: text('id').primaryKey(),
+    reporterProfileId: text('reporter_profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    reason: text('reason', { enum: REPORT_REASONS }).notNull(),
+    details: text('details'),
+    status: text('status', { enum: ['open', 'dismissed', 'actioned'] }).notNull().default('open'),
+    moderatorId: text('moderator_id').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    resolvedAt: timestamp('resolved_at'),
+  },
+  (t) => [index('report_status_idx').on(t.status, t.createdAt), index('report_profile_idx').on(t.profileId)],
 );

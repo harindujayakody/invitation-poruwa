@@ -1,5 +1,5 @@
 import { familyProfileInput, profileInput, type ProfileInput } from '@suba/shared';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 
 import type { Db } from './db';
@@ -101,6 +101,31 @@ export function profileRoutes(db: Db) {
     if (own.status !== 'draft') return c.json({ error: 'already_submitted' }, 409);
     await db.update(profile).set({ status: 'in_review', updatedAt: new Date() }).where(eq(profile.id, own.id));
     return c.json({ status: 'in_review' });
+  });
+
+  // Hide my live profile from everyone for a while. Chats and interests wait.
+  app.post('/me/pause', async (c) => {
+    const [row] = await db
+      .update(profile)
+      .set({ status: 'paused' })
+      .where(and(eq(profile.userId, c.get('user')!.id), eq(profile.status, 'live')))
+      .returning({ id: profile.id });
+    if (!row) return c.json({ error: 'not_live' }, 409);
+    return c.json({ status: 'paused' });
+  });
+
+  // Back to live, unless I edited the profile after its last approval: then it goes back to review.
+  app.post('/me/resume', async (c) => {
+    const [own] = await db.select().from(profile).where(and(eq(profile.userId, c.get('user')!.id), eq(profile.status, 'paused')));
+    if (!own) return c.json({ error: 'not_paused' }, 409);
+    const [approved] = await db
+      .select({ at: moderationItem.createdAt })
+      .from(moderationItem)
+      .where(and(eq(moderationItem.profileId, own.id), eq(moderationItem.decision, 'approved'), gte(moderationItem.createdAt, own.updatedAt)))
+      .limit(1);
+    const status = approved ? 'live' : 'in_review';
+    await db.update(profile).set({ status }).where(eq(profile.id, own.id));
+    return c.json({ status });
   });
 
   // Confirm a profile a family member made for my number. It becomes mine; it stays a draft until I submit it.

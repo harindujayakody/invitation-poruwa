@@ -197,7 +197,7 @@ export default function ProfileDetail() {
         </View>
       </Pressable>
 
-      <Pressable accessibilityRole="button" className="min-h-11 flex-row items-center gap-2 self-start">
+      <Pressable onPress={() => router.push(`/report/${p.id}`)} accessibilityRole="button" className="min-h-11 flex-row items-center gap-2 self-start">
         <Icon as={Flag} size={16} className="text-destructive" />
         <Text className="text-sm font-body-medium text-destructive">{t('detail.report')}</Text>
       </Pressable>

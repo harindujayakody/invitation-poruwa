@@ -1,10 +1,10 @@
-import { interestInput, messageInput } from '@suba/shared';
+import { interestInput, messageInput, scamFlags } from '@suba/shared';
 import { and, count, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 
 import type { Db } from './db';
 import { conversation, interest, message, profile } from './db/schema';
-import { conditions, liveViewer, toPublic, type Env } from './people';
+import { conditions, liveViewer, notBlocked, toPublic, type Env } from './people';
 
 const SENT_PER_DAY = 20;
 const THREAD = 200;
@@ -24,8 +24,9 @@ async function openConversation(db: Db, a: string, b: string) {
   return row.id;
 }
 
-async function livePublic(db: Db, ids: string[]) {
-  const rows = ids.length ? await db.select().from(profile).where(and(inArray(profile.id, ids), eq(profile.status, 'live'))) : [];
+// Profiles I may still see: live and not blocked either way.
+async function livePublic(db: Db, me: string, ids: string[]) {
+  const rows = ids.length ? await db.select().from(profile).where(and(inArray(profile.id, ids), eq(profile.status, 'live'), notBlocked(me))) : [];
   return new Map((await toPublic(db, rows)).map((p) => [p.id, p]));
 }
 
@@ -45,7 +46,7 @@ export function interestRoutes(db: Db) {
     const convos = await db.select().from(conversation).where(mine(me));
     const chatWith = new Map(convos.map((x) => [otherOf(x, me), x.id]));
     const other = (r: typeof interest.$inferSelect) => (r.fromProfileId === me ? r.toProfileId : r.fromProfileId);
-    const people = await livePublic(db, rows.map(other));
+    const people = await livePublic(db, me, rows.map(other));
 
     const out = { received: [] as unknown[], sent: [] as unknown[], accepted: [] as unknown[] };
     for (const r of rows) {
@@ -68,12 +69,12 @@ export function interestRoutes(db: Db) {
       .select({ n: count() })
       .from(interest)
       .innerJoin(profile, eq(profile.id, interest.fromProfileId))
-      .where(and(eq(interest.toProfileId, me), eq(interest.status, 'pending'), eq(profile.status, 'live')));
+      .where(and(eq(interest.toProfileId, me), eq(interest.status, 'pending'), eq(profile.status, 'live'), notBlocked(me)));
     const [{ n: messages }] = await db
       .select({ n: count() })
       .from(message)
       .innerJoin(conversation, eq(conversation.id, message.conversationId))
-      .where(and(mine(me), ne(message.senderProfileId, me), isNull(message.readAt)));
+      .where(and(mine(me), ne(message.senderProfileId, me), isNull(message.readAt), notBlocked(me, message.senderProfileId)));
     return c.json({ interests, messages });
   });
 
@@ -161,6 +162,9 @@ export function chatRoutes(db: Db) {
   const app = new Hono<Env>();
   app.use('*', liveViewer(db));
 
+  const blockedWith = async (me: string, other: string) =>
+    (await db.select({ id: profile.id }).from(profile).where(and(eq(profile.id, other), notBlocked(me)))).length === 0;
+
   const myConversation = async (me: string, id: string) =>
     (await db.select().from(conversation).where(and(eq(conversation.id, id), mine(me))))[0];
 
@@ -182,7 +186,7 @@ export function chatRoutes(db: Db) {
           .where(and(inArray(message.conversationId, ids), ne(message.senderProfileId, me), isNull(message.readAt)))
           .groupBy(message.conversationId)
       : [];
-    const people = await livePublic(db, convos.map((x) => otherOf(x, me)));
+    const people = await livePublic(db, me, convos.map((x) => otherOf(x, me)));
     const out = convos.flatMap((x) => {
       const p = people.get(otherOf(x, me));
       if (!p) return [];
@@ -205,7 +209,8 @@ export function chatRoutes(db: Db) {
     const me = c.get('me').id;
     const convo = await myConversation(me, c.req.param('id'));
     if (!convo) return c.json({ error: 'not_found' }, 404);
-    const [p] = (await livePublic(db, [otherOf(convo, me)])).values();
+    const [p] = (await livePublic(db, me, [otherOf(convo, me)])).values();
+    if (!p && (await blockedWith(me, otherOf(convo, me)))) return c.json({ error: 'not_found' }, 404);
     await db
       .update(message)
       .set({ readAt: new Date() })
@@ -219,7 +224,7 @@ export function chatRoutes(db: Db) {
     return c.json({
       id: convo.id,
       profile: p ?? null,
-      messages: rows.reverse().map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: m.senderProfileId === me })),
+      messages: rows.reverse().map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: m.senderProfileId === me, flags: scamFlags(m.body) })),
     });
   });
 
@@ -230,12 +235,12 @@ export function chatRoutes(db: Db) {
     const parsed = messageInput.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'invalid', issues: parsed.error.issues }, 400);
     const [other] = await db.select({ status: profile.status }).from(profile).where(eq(profile.id, otherOf(convo, me)));
-    if (other?.status !== 'live') return c.json({ error: 'unavailable' }, 409);
+    if (other?.status !== 'live' || (await blockedWith(me, otherOf(convo, me)))) return c.json({ error: 'unavailable' }, 409);
     const [m] = await db
       .insert(message)
       .values({ id: crypto.randomUUID(), conversationId: convo.id, senderProfileId: me, body: parsed.data.body })
       .returning();
-    return c.json({ id: m.id, body: m.body, createdAt: m.createdAt, mine: true }, 201);
+    return c.json({ id: m.id, body: m.body, createdAt: m.createdAt, mine: true, flags: scamFlags(m.body) }, 201);
   });
 
   return app;
