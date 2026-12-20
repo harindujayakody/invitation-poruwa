@@ -35,3 +35,13 @@ export const PHOTO_TINTS = [
   ['#f7d6ef', '#8c1f73'], // orchid
   ['#ffe4ec', '#b0234f'], // petal
 ] as const;
+
+// The same six tints, deep and muted for dark mode, in the same order.
+export const PHOTO_TINTS_DARK = [
+  ['#3d1527', '#f4a3c4'], // rose
+  ['#3a1a20', '#f2a7b5'], // blush
+  ['#2c1d3a', '#cfaaf0'], // lilac
+  ['#3a2018', '#f5b394'], // peach
+  ['#361a32', '#eaa2dc'], // orchid
+  ['#3d1822', '#f7a8bf'], // petal
+] as const;
