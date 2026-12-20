@@ -84,3 +84,27 @@ export function useApi<T>(path: string | null) {
   useFocusEffect(load);
   return { data, error, reload: load };
 }
+
+export type InterestItem = { id: string; note: string | null; createdAt: string; profile: PublicProfile; conversationId: string | null };
+export type Inboxes = { received: InterestItem[]; sent: InterestItem[]; accepted: InterestItem[] };
+export type Connection =
+  | { state: 'none' | 'sent' }
+  | { state: 'received'; interestId: string }
+  | { state: 'connected'; conversationId: string };
+export type ChatMessage = { id: string; body: string; createdAt: string; mine: boolean };
+export type ChatSummary = {
+  id: string;
+  profile: PublicProfile;
+  last: { body: string; createdAt: string; mine: boolean } | null;
+  unread: number;
+};
+export type Thread = { id: string; profile: PublicProfile | null; messages: ChatMessage[] };
+export type Counts = { interests: number; messages: number };
+
+// A time for today, a date otherwise, in the member's language.
+export function shortTime(iso: string, lang: string) {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleDateString(lang, { day: 'numeric', month: 'short' });
+}

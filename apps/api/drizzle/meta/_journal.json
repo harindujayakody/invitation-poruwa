@@ -29,6 +29,13 @@
       "when": 1797757120292,
       "tag": "0003_search_matches",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797762454099,
+      "tag": "0004_interests_chat",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 
 import type { Auth } from './auth';
 import type { Db } from './db';
+import { chatRoutes, interestRoutes } from './connections';
 import { kycRoutes, moderationRoutes } from './moderation';
 import { peopleRoutes } from './people';
 import { profileRoutes } from './profiles';
@@ -38,6 +39,8 @@ export function createApp(auth: Auth, db: Db) {
   app.route('/api/moderation', moderationRoutes(db));
   app.route('/api/kyc', kycRoutes(db));
   app.route('/api/people', peopleRoutes(db));
+  app.route('/api/interests', interestRoutes(db));
+  app.route('/api/chats', chatRoutes(db));
 
   return app;
 }

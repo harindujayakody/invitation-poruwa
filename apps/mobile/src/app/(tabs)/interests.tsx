@@ -4,7 +4,8 @@ import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { CONVERSATIONS, INTERESTS, profileById, type Interest } from '@/lib/mock';
+import { api } from '@/lib/api';
+import { shortTime, toCard, useApi, type Inboxes, type InterestItem } from '@/lib/people';
 import { router } from 'expo-router';
 import { Clock, Heart, MessageCircle, Quote } from 'lucide-react-native';
 import * as React from 'react';
@@ -14,13 +15,16 @@ import Animated, { FadeIn, FadeOutLeft, LinearTransition } from 'react-native-re
 
 type TabKey = 'received' | 'sent' | 'accepted';
 
-function InterestCard({ item, kind, onRespond }: { item: Interest; kind: TabKey; onRespond: (accept: boolean) => void }) {
-  const { t } = useTranslation();
-  const profile = profileById(item.profileId);
-  if (!profile) return null;
+function InterestCard({ item, kind, onRespond }: { item: InterestItem; kind: TabKey; onRespond: (accept: boolean) => void }) {
+  const { t, i18n } = useTranslation();
+  const profile = toCard(item.profile, t);
   return (
     <View className="gap-3 rounded-xl border border-border bg-card p-2">
-      <ProfileRow profile={profile} subtitle={`${profile.profession} · ${item.when}`} />
+      <ProfileRow
+        profile={profile}
+        onPress={() => router.push(`/profile/${profile.id}`)}
+        subtitle={[profile.profession || profile.city, shortTime(item.createdAt, i18n.language)].join(' · ')}
+      />
       {!!item.note && (
         <View className="mx-2 flex-row gap-2 rounded-lg bg-secondary p-3">
           <Icon as={Quote} size={16} className="text-secondary-foreground" />
@@ -48,10 +52,7 @@ function InterestCard({ item, kind, onRespond }: { item: Interest; kind: TabKey;
         {kind === 'accepted' && (
           <Button
             className="h-11 flex-1 rounded-full"
-            onPress={() => {
-              const c = CONVERSATIONS.find((x) => x.profileId === profile.id);
-              if (c) router.push(`/chat/${c.id}`);
-            }}
+            onPress={() => item.conversationId && router.push(`/chat/${item.conversationId}`)}
           >
             <Icon as={MessageCircle} size={16} />
             <Text>{t('interests.openChat')}</Text>
@@ -65,16 +66,19 @@ function InterestCard({ item, kind, onRespond }: { item: Interest; kind: TabKey;
 export default function InterestsScreen() {
   const { t } = useTranslation();
   const [tab, setTab] = React.useState<TabKey>('received');
-  const [lists, setLists] = React.useState(INTERESTS);
+  const { data, error, reload } = useApi<Inboxes>('/interests');
+  // Answered cards leave at once; the list from the API catches up after.
+  const [answered, setAnswered] = React.useState<string[]>([]);
+  const lists = data ?? { received: [], sent: [], accepted: [] };
 
-  const respond = (item: Interest, accept: boolean) =>
-    setLists((l) => ({
-      ...l,
-      received: l.received.filter((x) => x.id !== item.id),
-      accepted: accept ? [...l.accepted, item] : l.accepted,
-    }));
+  const respond = async (item: InterestItem, accept: boolean) => {
+    setAnswered((a) => [...a, item.id]);
+    await api(`/interests/${item.id}/${accept ? 'accept' : 'decline'}`, { method: 'POST' }).catch(() => setAnswered((a) => a.filter((x) => x !== item.id)));
+    reload();
+  };
 
-  const items = lists[tab];
+  const items = lists[tab].filter((x) => tab !== 'received' || !answered.includes(x.id));
+  const received = lists.received.filter((x) => !answered.includes(x.id)).length;
   return (
     <Screen>
       <Text variant="h2" className="pt-2">
@@ -84,15 +88,17 @@ export default function InterestsScreen() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'received', label: t('interests.received'), count: lists.received.length },
+          { value: 'received', label: t('interests.received'), count: received },
           { value: 'sent', label: t('interests.sent') },
           { value: 'accepted', label: t('interests.accepted') },
         ]}
       />
       <View className="gap-3">
-        {items.length === 0 && (
+        {(data || error) && items.length === 0 && (
           <Animated.View entering={FadeIn} className="items-center rounded-xl border border-dashed border-border p-8">
-            <Text variant="muted">{t('interests.empty')}</Text>
+            <Text variant="muted" className="text-center">
+              {error === 'profile_not_live' ? t('interests.notLive') : error ? t('common.error') : t('interests.empty')}
+            </Text>
           </Animated.View>
         )}
         {items.map((item) => (
