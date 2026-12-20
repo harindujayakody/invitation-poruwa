@@ -11,10 +11,10 @@ import { api, ApiError } from '@/lib/api';
 import { useApi, type Billing } from '@/lib/people';
 import { ageFrom, useMyProfile } from '@/lib/profile';
 import { router, useFocusEffect } from 'expo-router';
-import { BadgeCheck, Ban, ChevronRight, Crown, Eye, EyeOff, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, PlayCircle, Rocket, ShieldCheck, Trash2, UsersRound, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, Ban, ChevronRight, Crown, Download, Eye, EyeOff, FileText, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, PlayCircle, Rocket, ShieldCheck, Trash2, UsersRound, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, Share, View } from 'react-native';
 
 function Row({ icon, title, hint, danger, onPress }: { icon: LucideIcon; title: string; hint?: string; danger?: boolean; onPress?: () => void }) {
   return (
@@ -192,6 +192,20 @@ export default function ProfileScreen() {
     my.reload();
   };
   // Two taps: the first asks, the second deletes and signs out.
+  // Web downloads a JSON file; the apps hand it to the share sheet to save or send.
+  const exportData = async () => {
+    const data = await api('/me/export').catch(() => null);
+    if (!data) return;
+    const text = JSON.stringify(data, null, 2);
+    if (Platform.OS !== 'web') return void Share.share({ message: text, title: 'suba.lk data' });
+    const doc = (globalThis as unknown as { document: Document }).document;
+    const a = doc.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = 'suba-lk-my-data.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   const deleteAccount = async () => {
     if (deleting !== 'confirm') return setDeleting('confirm');
     try {
@@ -280,6 +294,10 @@ export default function ProfileScreen() {
             <View className="mx-4 h-px bg-border" />
           </>
         )}
+        <Row icon={Download} title={t('profile.exportData')} hint={t('profile.exportHint')} onPress={exportData} />
+        <View className="mx-4 h-px bg-border" />
+        <Row icon={FileText} title={t('profile.legal')} onPress={() => router.push('/legal/terms')} />
+        <View className="mx-4 h-px bg-border" />
         <Row icon={LifeBuoy} title={t('profile.help')} />
         <View className="mx-4 h-px bg-border" />
         <Row icon={LogOut} title={t('profile.signOut')} danger onPress={() => authClient.signOut()} />

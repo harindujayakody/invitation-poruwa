@@ -1,3 +1,4 @@
+import { CONSENT_VERSION } from '@suba/shared';
 import { expect } from 'vitest';
 
 import { createApp } from '../src/app';
@@ -18,11 +19,13 @@ export async function makeApp() {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
 
-  async function signIn(phone: string) {
+  async function signIn(phone: string, agree = true) {
     expect((await call('POST', '/api/auth/phone-number/send-otp', { phoneNumber: phone })).status).toBe(200);
     const res = await call('POST', '/api/auth/phone-number/verify', { phoneNumber: phone, code: sent.get(phone) });
     expect(res.status).toBe(200);
-    return res.headers.get('set-cookie')!.split(';')[0];
+    const cookie = res.headers.get('set-cookie')!.split(';')[0];
+    if (agree) expect((await call('POST', '/api/me/consent', { version: CONSENT_VERSION }, cookie)).status).toBe(200);
+    return cookie;
   }
 
   return { app, db, sent, call, signIn };

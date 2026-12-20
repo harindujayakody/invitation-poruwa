@@ -133,3 +133,7 @@ export const checkoutInput = z.object({
   months: z.union([z.literal(1), z.literal(3)]),
   email: z.string().trim().email().max(120),
 });
+
+// Bump when the terms or privacy policy change in a way members must accept again.
+export const CONSENT_VERSION = 1;
+export const consentInput = z.object({ version: z.literal(CONSENT_VERSION) });

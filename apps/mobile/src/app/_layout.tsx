@@ -63,6 +63,7 @@ export default function RootLayout() {
           <Stack.Protected guard={!session}>
             <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
           </Stack.Protected>
+          <Stack.Screen name="legal/[doc]" />
         </Stack>
         <PortalHost />
       </ThemeProvider>
