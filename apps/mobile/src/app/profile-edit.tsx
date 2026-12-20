@@ -9,7 +9,7 @@ import { ConsentCheck } from '@/components/consent-check';
 import { api, ApiError } from '@/lib/api';
 import type { MyProfile } from '@/lib/profile';
 import { cn } from '@/lib/utils';
-import { CONSENT_VERSION, GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, profileInput, PROMPTS, RELIGIONS } from '@suba/shared';
+import { CASTES, CONSENT_VERSION, GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, profileInput, PROMPTS, RELIGIONS } from '@suba/shared';
 import { router } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import * as React from 'react';
@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 type Form = Record<string, string>;
-const OPTIONAL = ['abroadCountry', 'education', 'profession', 'heightCm', 'about'] as const;
+const OPTIONAL = ['lastName', 'abroadCountry', 'education', 'profession', 'heightCm', 'about'] as const;
 
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactElement<{ accessibilityLabel?: string }> | React.ReactNode }) {
   // Inputs take the field's label, so screen readers say more than "text field".
@@ -61,6 +61,7 @@ export default function ProfileEdit() {
       const f: Form = {};
       for (const [k, v] of Object.entries(profile)) if (typeof v === 'string' || typeof v === 'number') f[k] = String(v);
       for (const p of profile.prompts) f[`prompt:${p.prompt}`] = p.answer;
+      f.showCaste = String(!!profile.showCaste);
       setForm(f);
     });
   }, []);
@@ -75,6 +76,8 @@ export default function ProfileEdit() {
       religion: form.religion,
       motherTongue: form.motherTongue,
       maritalStatus: form.maritalStatus,
+      caste: form.caste || null,
+      showCaste: !!form.caste && form.showCaste === 'true',
       ...Object.fromEntries(OPTIONAL.map((k) => [k, form[k]?.trim() ? (k === 'heightCm' ? Number(form[k]) : form[k].trim()) : null])),
       prompts: PROMPTS.filter((p) => form[`prompt:${p}`]?.trim()).map((p) => ({ prompt: p, answer: form[`prompt:${p}`].trim() })),
     };
@@ -113,6 +116,10 @@ export default function ProfileEdit() {
       <Field label={t('setup.displayName')} error={errors.displayName}>
         <Input accessibilityLabel={t('setup.displayName')} value={form.displayName ?? ''} onChangeText={set('displayName')} className="h-12 rounded-full" />
       </Field>
+      <Field label={t('setup.lastName')} error={errors.lastName}>
+        <Input accessibilityLabel={t('setup.lastName')} value={form.lastName ?? ''} onChangeText={set('lastName')} className="h-12 rounded-full" />
+        <Text variant="muted">{t('setup.lastNameHint')}</Text>
+      </Field>
       <Field label={t('setup.gender')}>
         <Segmented options={GENDERS.map((g) => ({ value: g, label: t(`setup.genders.${g}`) }))} value={form.gender} onChange={set('gender')} />
       </Field>
@@ -145,6 +152,21 @@ export default function ProfileEdit() {
       </Field>
       <Field label={t('setup.maritalStatus')} error={errors.maritalStatus}>
         <Choice options={MARITAL_STATUSES} value={form.maritalStatus} onChange={set('maritalStatus')} label={(v) => t(`setup.marital.${v}`)} />
+      </Field>
+      <Field label={t('setup.casteOptional')}>
+        {/* Tapping the chosen caste again clears it. */}
+        <Choice options={CASTES} value={form.caste ?? ''} onChange={(v) => setForm((f) => ({ ...f, caste: f.caste === v ? '' : v }))} label={(v) => t(`setup.castes.${v}`)} />
+        {!!form.caste && (
+          <Segmented
+            options={[
+              { value: 'false', label: t('setup.casteHidden') },
+              { value: 'true', label: t('setup.casteShown') },
+            ]}
+            value={form.showCaste === 'true' ? 'true' : 'false'}
+            onChange={set('showCaste')}
+          />
+        )}
+        <Text variant="muted">{t('setup.casteHint')}</Text>
       </Field>
       <Field label={t('setup.education')}>
         <Input accessibilityLabel={t('setup.education')} value={form.education ?? ''} onChangeText={set('education')} className="h-12 rounded-full" />

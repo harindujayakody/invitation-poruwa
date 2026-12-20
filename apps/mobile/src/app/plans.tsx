@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
 import { useApi, type Billing } from '@/lib/people';
 import { cn } from '@/lib/utils';
@@ -102,6 +103,7 @@ export default function PlansScreen() {
     setFailure(null);
     try {
       const r = await api<{ url: string; fields: Record<string, string> }>('/billing/payhere/checkout', { method: 'POST', body: { plan: choice, email } });
+      track('checkout_start', { plan: choice });
       postToPayHere(r.url, r.fields);
     } catch (e) {
       setFailure(e instanceof ApiError && e.code === 'payments_not_configured' ? t('plans.notConfigured') : t('common.error'));

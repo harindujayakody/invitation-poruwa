@@ -71,6 +71,13 @@
       "when": 1797770142397,
       "tag": "0009_ads_contact_and_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797771832497,
+      "tag": "0010_samples_caste_suggestions_push",
+      "breakpoints": true
     }
   ]
 }

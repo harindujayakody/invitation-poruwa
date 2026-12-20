@@ -1,3 +1,4 @@
+import { AdTag } from '@/components/ad-tag';
 import { LockedPhoto } from '@/components/locked-photo';
 import { PressableScale } from '@/components/pressable-scale';
 import { VerifiedBadges } from '@/components/verified-badges';
@@ -39,6 +40,7 @@ export function ProfileRow({ profile, trailing, subtitle, onPress, className }: 
           {subtitle ?? `${profile.profession} · ${profile.city}`}
         </Text>
         <VerifiedBadges badges={profile.badges} compact />
+        <AdTag profile={profile} />
       </View>
       {trailing ?? <Icon as={ChevronRight} size={20} className="text-muted-foreground" />}
     </PressableScale>

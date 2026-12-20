@@ -6,6 +6,7 @@ import { cors } from 'hono/cors';
 import { googleConfigured, type Auth } from './auth';
 import type { Db } from './db';
 import {
+  adView,
   block,
   consent,
   kycCheck,
@@ -13,13 +14,18 @@ import {
   paymentOrder,
   profile,
   profilePrompt,
+  pushToken,
   report,
   savedSearch,
+  searchHistory,
   subscription,
+  suggestion,
   user,
 } from './db/schema';
 import { billingRoutes } from './billing';
 import { adRoutes, savedSearchRoutes } from './ads';
+import { pushRoutes } from './push';
+import { suggestionRoutes } from './suggestions';
 import { chatRoutes } from './chats';
 import { kycRoutes, moderationRoutes } from './moderation';
 import { profileRoutes } from './profiles';
@@ -97,6 +103,10 @@ export function createApp(auth: Auth, db: Db) {
         : [],
       subscriptions: await db.select().from(subscription).where(eq(subscription.userId, me.id)),
       payments: await db.select().from(paymentOrder).where(eq(paymentOrder.userId, me.id)),
+      adsViewed: await db.select({ profileId: adView.profileId, day: adView.day }).from(adView).where(eq(adView.userId, me.id)),
+      searchHistory: await db.select({ filters: searchHistory.filters, createdAt: searchHistory.createdAt }).from(searchHistory).where(eq(searchHistory.userId, me.id)),
+      suggestions: await db.select({ profileId: suggestion.profileId, day: suggestion.day }).from(suggestion).where(eq(suggestion.userId, me.id)),
+      pushDevices: await db.select({ platform: pushToken.platform, updatedAt: pushToken.updatedAt }).from(pushToken).where(eq(pushToken.userId, me.id)),
     });
   });
 
@@ -114,6 +124,8 @@ export function createApp(auth: Auth, db: Db) {
   app.route('/api/kyc', kycRoutes(db));
   app.route('/api/ads', adRoutes(db));
   app.route('/api/searches', savedSearchRoutes(db));
+  app.route('/api/suggestions', suggestionRoutes(db));
+  app.route('/api/push-tokens', pushRoutes(db));
   app.route('/api/chats', chatRoutes(db));
   app.route('/api/reports', reportRoutes(db));
   app.route('/api/blocks', blockRoutes(db));

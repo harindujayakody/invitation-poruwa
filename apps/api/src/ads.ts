@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 
 import type { Db } from './db';
-import { block, conversation, profile, profilePrompt, savedSearch, subscription, user } from './db/schema';
+import { adView, block, conversation, profile, profilePrompt, savedSearch, searchHistory, subscription, user } from './db/schema';
 import { ageOn, slDay } from './dates';
 
 type P = typeof profile.$inferSelect;
@@ -14,8 +14,8 @@ export type Env = { Variables: { user: User; me: P } };
 const PAGE = 20;
 const MAX_SAVED = 10;
 
-// What anyone may see of an ad: an age, never the birth date, phone or account ids.
-// Guests also don't get the name or contact email; signed-in members do.
+// What anyone may see of an ad: a first name and an age, never the birth date, phone or account ids.
+// Guests don't get the last name or contact email; signed-in members do. Caste shows only if its owner chose.
 export async function toPublic(db: Db, rows: P[], signedIn: boolean) {
   const ids = rows.map((r) => r.id);
   const prompts = ids.length ? await db.select().from(profilePrompt).where(inArray(profilePrompt.profileId, ids)) : [];
@@ -25,8 +25,10 @@ export async function toPublic(db: Db, rows: P[], signedIn: boolean) {
   const today = slDay();
   return rows.map((r) => ({
     id: r.id,
-    displayName: signedIn ? r.displayName : null,
+    displayName: r.displayName,
+    lastName: signedIn ? r.lastName : null,
     contactEmail: signedIn ? r.contactEmail : null,
+    caste: r.showCaste ? r.caste : null,
     age: ageOn(r.birthDate, today),
     gender: r.gender,
     city: r.city,
@@ -39,9 +41,10 @@ export async function toPublic(db: Db, rows: P[], signedIn: boolean) {
     heightCm: r.heightCm,
     about: r.about,
     prompts: prompts.filter((p) => p.profileId === r.id).map(({ prompt, answer }) => ({ prompt, answer })),
-    // A profile goes live only after a passed ID check.
-    badges: phones.some((u) => u.id === r.userId) ? (['phone', 'id'] as const) : (['id'] as const),
-    featured: premium.has(r.userId),
+    // A profile goes live only after a passed ID check. Samples were never checked, so they get no badges.
+    badges: r.sample ? [] : phones.some((u) => u.id === r.userId) ? (['phone', 'id'] as const) : (['id'] as const),
+    featured: !r.sample && premium.has(r.userId),
+    sample: r.sample,
   }));
 }
 
@@ -59,10 +62,10 @@ async function premiumUsers(db: Db, userIds: string[]) {
 export const notBlocked = (meId: string, other: AnyColumn = profile.id) =>
   sql`not exists (select 1 from ${block} where (${block.blockerId} = ${meId} and ${block.blockedId} = ${other}) or (${block.blockerId} = ${other} and ${block.blockedId} = ${meId}))`;
 
-// An ad is listed while its profile is live and its owner has paid time on Standard or Premium.
+// An ad is listed while its profile is live and its owner has paid time on Standard or Premium. Samples are listed too.
 const paidNow = (plan?: 'premium') =>
   sql`exists (select 1 from ${subscription} where ${subscription.userId} = ${profile.userId} and ${subscription.startsAt} <= now() and ${subscription.endsAt} > now()${plan ? sql` and ${subscription.plan} = ${plan}` : sql``})`;
-export const listed = () => and(eq(profile.status, 'live'), paidNow());
+export const listed = () => and(eq(profile.status, 'live'), or(paidNow(), eq(profile.sample, true)));
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -80,14 +83,15 @@ export function conditions(me: P | null, f: Omit<SearchFilters, 'offset'>, signe
   if (f.gender) where.push(eq(profile.gender, f.gender));
   if (f.q) {
     const q = `%${escapeLike(f.q)}%`;
-    // Guests can't search by name: names are for members.
-    where.push(or(...(signedIn ? [ilike(profile.displayName, q)] : []), ilike(profile.profession, q), ilike(profile.city, q)));
+    // Guests can search first names; last names are for members.
+    where.push(or(ilike(profile.displayName, q), ...(signedIn ? [ilike(profile.lastName, q)] : []), ilike(profile.profession, q), ilike(profile.city, q)));
   }
   if (f.ageMin) where.push(lte(profile.birthDate, yearsBefore(today, f.ageMin)));
   if (f.ageMax) where.push(gt(profile.birthDate, yearsBefore(today, f.ageMax + 1)));
   if (f.religion?.length) where.push(inArray(profile.religion, f.religion));
   if (f.motherTongue?.length) where.push(inArray(profile.motherTongue, f.motherTongue));
   if (f.maritalStatus?.length) where.push(inArray(profile.maritalStatus, f.maritalStatus));
+  if (f.caste?.length) where.push(eq(profile.showCaste, true), inArray(profile.caste, f.caste));
   if (f.city) where.push(ilike(profile.city, escapeLike(f.city)));
   if (f.abroad === 'yes') where.push(and(isNotNull(profile.abroadCountry), ne(profile.abroadCountry, '')));
   if (f.abroad === 'no') where.push(or(isNull(profile.abroadCountry), eq(profile.abroadCountry, '')));
@@ -116,6 +120,7 @@ export function adRoutes(db: Db) {
     if (!parsed.success) return c.json({ error: 'invalid', issues: parsed.error.issues }, 400);
     const { offset, ...f } = parsed.data;
     const u = c.get('user');
+    if (u && offset === 0) await remember(db, u.id, f);
     const rows = await db
       .select()
       .from(profile)
@@ -140,10 +145,25 @@ export function adRoutes(db: Db) {
       .from(profile)
       .where(and(eq(profile.id, id), or(conditions(me, {}, !!u), and(eq(profile.status, 'live'), chatting, notBlocked(me?.id ?? '')))));
     if (!row) return c.json({ error: 'not_found' }, 404);
+    if (u && row.id !== me?.id) await db.insert(adView).values({ userId: u.id, profileId: row.id, day: slDay() }).onConflictDoNothing();
     return c.json((await toPublic(db, [row], !!u))[0]);
   });
 
   return app;
+}
+
+const HISTORY = 20;
+
+// Keeps a member's newest searches for suggestions: only real filters, and not the same one twice in a row.
+async function remember(db: Db, userId: string, f: Omit<SearchFilters, 'offset'>) {
+  const { gender, q, ...rest } = f;
+  const filters = Object.fromEntries(Object.entries({ q, ...rest }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
+  if (!Object.keys(filters).length) return;
+  const [last] = await db.select({ filters: searchHistory.filters }).from(searchHistory).where(eq(searchHistory.userId, userId)).orderBy(desc(searchHistory.createdAt)).limit(1);
+  if (JSON.stringify(last?.filters) === JSON.stringify({ gender, ...filters })) return;
+  await db.insert(searchHistory).values({ id: crypto.randomUUID(), userId, filters: { gender, ...filters } });
+  const old = await db.select({ id: searchHistory.id }).from(searchHistory).where(eq(searchHistory.userId, userId)).orderBy(desc(searchHistory.createdAt)).offset(HISTORY);
+  if (old.length) await db.delete(searchHistory).where(inArray(searchHistory.id, old.map((o) => o.id)));
 }
 
 // Saved searches belong to the signed-in account; no profile needed.

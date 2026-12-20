@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { AdTag } from '@/components/ad-tag';
 import { Segmented } from '@/components/segmented';
 import { api, ApiError } from '@/lib/api';
 import { authClient } from '@/lib/auth';
@@ -15,9 +16,9 @@ import { useMyProfile } from '@/lib/profile';
 import type { Profile } from '@/lib/mock';
 import { toCard, toQuery, useApi, type Filters, type PublicProfile, type SavedSearch } from '@/lib/people';
 import { cn } from '@/lib/utils';
-import { MARITAL_STATUSES, MOTHER_TONGUES, RELIGIONS } from '@suba/shared';
+import { CASTES, MARITAL_STATUSES, MOTHER_TONGUES, RELIGIONS } from '@suba/shared';
 import { router } from 'expo-router';
-import { Bookmark, Crown, LayoutGrid, List, LockKeyhole, Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { Bookmark, LayoutGrid, List, LockKeyhole, Search, SlidersHorizontal, X } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
@@ -44,7 +45,6 @@ function toggle<T extends string>(list: T[] | undefined, v: T) {
 }
 
 function GridCard({ profile }: { profile: Profile }) {
-  const { t } = useTranslation();
   return (
     <PressableScale onPress={() => router.push(`/profile/${profile.id}`)} accessibilityRole="button" className="overflow-hidden rounded-xl border border-border bg-card">
       <LockedPhoto name={profile.name} tint={profile.tint} size="md" className="aspect-square w-full" />
@@ -57,12 +57,7 @@ function GridCard({ profile }: { profile: Profile }) {
         </Text>
         <VerifiedBadges badges={profile.badges} compact />
       </View>
-      {profile.featured && (
-        <View className="absolute left-2 top-2 flex-row items-center gap-1 rounded-full bg-primary px-2 py-0.5">
-          <Icon as={Crown} size={12} className="text-primary-foreground" />
-          <Text className="text-[11px] font-body-semibold text-primary-foreground">{t('ads.featured')}</Text>
-        </View>
-      )}
+      <AdTag profile={profile} className="absolute left-2 top-2" />
     </PressableScale>
   );
 }
@@ -125,6 +120,15 @@ function FilterPanel({ filters, onChange, onSaved, signedIn }: { filters: Filter
           ))}
         </View>
       </View>
+      <View className="gap-2">
+        <Text variant="label">{t('setup.caste')}</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {CASTES.map((c) => (
+            <Chip key={c} label={t(`setup.castes.${c}`)} selected={!!filters.caste?.includes(c)} onPress={() => onChange({ ...filters, caste: toggle(filters.caste, c) })} />
+          ))}
+        </View>
+        <Text variant="muted">{t('search.casteHint')}</Text>
+      </View>
       {signedIn && (
       <View className="gap-2">
         <Text variant="label">{t('search.saveTitle')}</Text>
@@ -167,6 +171,8 @@ export default function BrowseScreen() {
   const extra = more_?.key === key ? more_ : null;
   const { data, error } = useApi<Page>(`/ads${key}`);
   const saved = useApi<SavedSearch[]>(session ? '/searches' : null);
+  const picks = useApi<PublicProfile[]>(session ? '/suggestions' : null);
+  const suggested = (picks.data ?? []).map((p) => toCard(p, t));
   const results = [...(data?.results ?? []), ...(extra?.results ?? [])].map((p) => toCard(p, t));
   const nextOffset = extra ? extra.nextOffset : data?.nextOffset;
 
@@ -200,8 +206,8 @@ export default function BrowseScreen() {
         value={filters.gender ?? 'woman'}
         onChange={(g) => setFilters((f) => ({ ...f, gender: g }))}
         options={[
-          { value: 'woman', label: t('ads.brides') },
-          { value: 'man', label: t('ads.grooms') },
+          { value: 'woman', label: t('ads.female') },
+          { value: 'man', label: t('ads.male') },
         ]}
       />
 
@@ -247,6 +253,19 @@ export default function BrowseScreen() {
           />
         ))}
       </ScrollView>
+
+      {suggested.length > 0 && (
+        <View className="gap-2">
+          <Text variant="label">{t('ads.suggested')}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-3 px-5">
+            {suggested.map((p) => (
+              <View key={p.id} className="w-40">
+                <GridCard profile={p} />
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       {open && <FilterPanel filters={filters} onChange={setFilters} onSaved={saved.reload} signedIn={!!session} />}
 

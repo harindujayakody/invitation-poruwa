@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/text';
 import { LANGUAGES } from '@/lib/i18n';
 import { api, ApiError } from '@/lib/api';
 import { SignInPrompt } from '@/components/sign-in-prompt';
+import { unregisterPush } from '@/lib/notifications';
 import { useApi, type Billing } from '@/lib/people';
 import { ageFrom, useMyProfile } from '@/lib/profile';
 import { router } from 'expo-router';
@@ -252,7 +253,7 @@ export default function ProfileScreen() {
         <View className="mx-4 h-px bg-border" />
         <Row icon={LifeBuoy} title={t('profile.help')} />
         <View className="mx-4 h-px bg-border" />
-        <Row icon={LogOut} title={t('profile.signOut')} danger onPress={() => authClient.signOut()} />
+        <Row icon={LogOut} title={t('profile.signOut')} danger onPress={() => unregisterPush().then(() => authClient.signOut())} />
         <View className="mx-4 h-px bg-border" />
         <Row
           icon={Trash2}

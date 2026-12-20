@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { ConsentCheck } from '@/components/consent-check';
 import { api } from '@/lib/api';
+import { track } from '@/lib/analytics';
 import { API_URL, authClient } from '@/lib/auth';
 import { LANGUAGES } from '@/lib/i18n';
 import { CONSENT_VERSION, otpCode, phoneNumber, toE164 } from '@suba/shared';
@@ -26,6 +27,8 @@ export default function SignIn() {
   // Google shows only once the API has its OAuth keys.
   const [google, setGoogle] = React.useState(false);
   React.useEffect(() => {
+    // Not on iOS: App Store rules would then require Sign in with Apple as well.
+    if (Platform.OS === 'ios') return;
     fetch(`${API_URL}/api/auth-options`)
       .then((r) => r.json())
       .then((o) => setGoogle(!!o.google), () => undefined);
@@ -60,6 +63,7 @@ export default function SignIn() {
     const { error } = await authClient.phoneNumber.verify({ phoneNumber: sentTo, code });
     setBusy(false);
     if (error) return setError(t('auth.wrongCode'));
+    track('sign_in', { method: 'phone' });
     // The session cookie is set; the router guard moves to the app. If this fails, saving a profile asks again.
     await api('/me/consent', { method: 'POST', body: { version: CONSENT_VERSION } }).catch(() => undefined);
   }

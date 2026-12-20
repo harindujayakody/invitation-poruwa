@@ -16,13 +16,13 @@ test('sign-in needs agreement to the terms', async ({ page }) => {
   await expect(page.getByText('Tick the box to agree first.')).toBeVisible();
 });
 
-test('guests browse ads without names and are asked to sign in to message', async ({ browser, page }) => {
-  await liveMember(browser, '0771000003', { displayName: 'Ishara', gender: 'woman', city: 'Matara', profession: 'Teacher' }, true);
+test('guests browse ads with first names only and are asked to sign in to message', async ({ browser, page }) => {
+  await liveMember(browser, '0771000003', { displayName: 'Ishara', lastName: 'Wijeratne', gender: 'woman', city: 'Matara', profession: 'Teacher' }, true);
   await page.goto('/');
-  await expect(page.getByText('Teacher').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('Ishara')).toHaveCount(0);
-  await page.getByText('Teacher').filter({ visible: true }).first().click();
-  await expect(page.getByText('Sign in to see the name and email.')).toBeVisible();
+  await expect(page.getByText('Ishara').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Wijeratne')).toHaveCount(0);
+  await page.getByText('Ishara').filter({ visible: true }).first().click();
+  await expect(page.getByText('Sign in to see the last name and email.')).toBeVisible();
   await page.getByRole('button', { name: 'Sign in to message' }).click();
   await expect(page).toHaveURL(/sign-in/);
 });
@@ -33,7 +33,8 @@ test('a new member makes a profile and sends it for review', async ({ page }) =>
   await page.getByRole('button', { name: 'Start my profile' }).click();
 
   await page.getByLabel('First name').fill('Nadeesha');
-  await page.getByText('Woman', { exact: true }).click();
+  // Browse's Female/Male switch stays mounted under the form; the form's comes last.
+  await page.getByText('Female', { exact: true }).last().click();
   await page.getByLabel('Date of birth').fill('1997-06-15');
   await page.getByLabel('Home town or city').fill('Galle');
   await page.getByLabel('Contact email').fill('nadeesha@example.com');

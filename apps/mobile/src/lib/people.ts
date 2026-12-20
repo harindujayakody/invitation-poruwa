@@ -1,4 +1,4 @@
-import type { MessageFlag, Plan, PROMPTS, SearchFilters } from '@suba/shared';
+import type { CASTES, MessageFlag, Plan, PROMPTS, SearchFilters } from '@suba/shared';
 import type { TFunction } from 'i18next';
 import { useFocusEffect } from 'expo-router';
 import * as React from 'react';
@@ -6,11 +6,14 @@ import * as React from 'react';
 import { api, ApiError } from './api';
 import type { Badge, Profile } from './mock';
 
-// An ad as the API shows it: an age, never a birth date or phone number. Guests get no name or email.
+// An ad as the API shows it: a first name and an age, never a birth date or phone number. Guests get no last name or email.
 export type PublicProfile = {
   id: string;
-  displayName: string | null;
+  displayName: string;
+  lastName: string | null;
   contactEmail: string | null;
+  caste: (typeof CASTES)[number] | null;
+  sample: boolean;
   age: number;
   gender: 'woman' | 'man';
   city: string;
@@ -37,8 +40,8 @@ const tintFor = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0)
 export function toCard(p: PublicProfile, t: TFunction): Profile {
   return {
     id: p.id,
-    // Guests see "Bride" or "Groom" in place of the name, like a newspaper proposal.
-    name: p.displayName ?? t(`ads.anon.${p.gender}`),
+    // Members see the full name; guests the first name only.
+    name: p.lastName ? `${p.displayName} ${p.lastName}` : p.displayName,
     age: p.age,
     city: p.city,
     abroad: p.abroadCountry || undefined,
@@ -56,6 +59,8 @@ export function toCard(p: PublicProfile, t: TFunction): Profile {
     reasons: [],
     tint: tintFor(p.id),
     featured: p.featured,
+    sample: p.sample,
+    caste: p.caste ? t(`setup.castes.${p.caste}`) : undefined,
   };
 }
 
