@@ -10,10 +10,11 @@ import { track } from '@/lib/analytics';
 import { API_URL, authClient } from '@/lib/auth';
 import { LANGUAGES } from '@/lib/i18n';
 import { CONSENT_VERSION, otpCode, phoneNumber, toE164 } from '@suba/shared';
-import { HeartHandshake, ShieldCheck } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { HeartHandshake, ShieldCheck, X } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 
 export default function SignIn() {
@@ -69,7 +70,16 @@ export default function SignIn() {
   }
 
   return (
-    <Screen edges={['top', 'bottom']} className="max-w-md gap-8 pt-10">
+    <Screen edges={['top', 'bottom']} className="max-w-md gap-8 pt-2">
+      {/* Back where they came from, or Browse when the page was opened directly. */}
+      <Pressable
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        accessibilityRole="button"
+        accessibilityLabel={t('auth.close')}
+        className="-mr-2 -mb-6 h-11 w-11 items-center justify-center self-end rounded-full active:bg-muted"
+      >
+        <Icon as={X} size={22} className="text-muted-foreground" />
+      </Pressable>
       <View className="items-center gap-3">
         <View className="h-16 w-16 items-center justify-center rounded-full bg-primary">
           <Icon as={HeartHandshake} size={30} className="text-primary-foreground" />
