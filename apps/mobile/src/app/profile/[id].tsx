@@ -58,7 +58,7 @@ export default function ProfileDetail() {
     ) : (
       // Same Screen as the loaded page, so the content swaps in without a second fade.
       <Screen edges={['top']} className="gap-7">
-        <Skeleton className="aspect-[4/5] w-full sm:aspect-[16/10]" />
+        <Skeleton className="h-60 w-full md:h-72" />
         <View className="gap-3">
           <Skeleton className="h-9 w-2/3" />
           <Skeleton className="h-4 w-1/3" />
@@ -119,7 +119,7 @@ export default function ProfileDetail() {
         {shown?.photos.length ? (
           <PhotoGallery photos={shown.photos} name={p.name} />
         ) : (
-          <LockedPhoto name={p.name} tint={p.tint} className="aspect-[4/5] w-full rounded-xl sm:aspect-[16/10]" />
+          <LockedPhoto name={p.name} tint={p.tint} className="h-60 w-full rounded-xl md:h-72" />
         )}
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
