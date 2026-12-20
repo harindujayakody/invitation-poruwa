@@ -8,7 +8,10 @@
     "scheme": "subalk",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png"
+      },
       "bundleIdentifier": "lk.suba.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -20,9 +23,8 @@
     "android": {
       "package": "lk.suba.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FEF5F8",
+        "backgroundColor": "#CE1C66",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -78,9 +80,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FEF5F8",
+          "backgroundColor": "#FEFBFC",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 160,
+          "dark": {
+            "backgroundColor": "#160D11",
+            "image": "./assets/images/splash-icon-dark.png"
+          }
         }
       ],
       "expo-localization",
@@ -88,7 +94,8 @@
       [
         "expo-notifications",
         {
-          "color": "#C2185B"
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#CE1C66"
         }
       ],
       [
