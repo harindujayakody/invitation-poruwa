@@ -1,4 +1,21 @@
 const en = {
+  auth: {
+    tagline: 'Verified partner search for Sri Lankans and their families.',
+    phoneTitle: 'Your mobile number',
+    phoneHint: 'We send a 6-digit code by SMS. Numbers abroad need the country code, like +44.',
+    sendCode: 'Send code',
+    sending: 'Sending…',
+    codeTitle: 'Enter the code',
+    codeHint: 'Sent to {{phone}}. It works for 5 minutes.',
+    verify: 'Continue',
+    checking: 'Checking…',
+    changeNumber: 'Use a different number',
+    badPhone: 'Check the number. Use 07X XXX XXXX, or +country code for numbers abroad.',
+    sendFailed: "We couldn't send the code. Try again in a minute.",
+    badCode: 'Enter the 6-digit code.',
+    wrongCode: "That code didn't work. Check it, or ask for a new one.",
+    privacy: 'Your number is never shown to other members.',
+  },
   tabs: {
     home: 'Home',
     search: 'Search',

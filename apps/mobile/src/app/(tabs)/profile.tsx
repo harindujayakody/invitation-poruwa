@@ -1,4 +1,5 @@
 import { LockedPhoto } from '@/components/locked-photo';
+import { authClient } from '@/lib/auth';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
@@ -91,7 +92,7 @@ export default function ProfileScreen() {
         <View className="mx-4 h-px bg-border" />
         <Row icon={LifeBuoy} title={t('profile.help')} />
         <View className="mx-4 h-px bg-border" />
-        <Row icon={LogOut} title={t('profile.signOut')} danger />
+        <Row icon={LogOut} title={t('profile.signOut')} danger onPress={() => authClient.signOut()} />
       </Group>
     </Screen>
   );
