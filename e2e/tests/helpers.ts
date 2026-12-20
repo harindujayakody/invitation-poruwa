@@ -16,15 +16,17 @@ export async function signIn(page: Page, local: string) {
   await expect(page).not.toHaveURL(/sign-in/);
 }
 
-const base = { religion: 'buddhist', motherTongue: 'sinhala', maritalStatus: 'never_married', prompts: [], birthDate: '1995-03-01' };
+const base = { contactEmail: 'member@example.com', religion: 'buddhist', motherTongue: 'sinhala', maritalStatus: 'never_married', prompts: [], birthDate: '1995-03-01' };
 
 // A signed-in member with an approved, live profile, made through the API to keep the UI tests short.
-export async function liveMember(browser: Browser, local: string, profile: Record<string, unknown>) {
+// With standard, the profile is also listed as an ad.
+export async function liveMember(browser: Browser, local: string, profile: Record<string, unknown>, standard = false) {
   const page = await (await browser.newContext()).newPage();
   await signIn(page, local);
   const res = await page.request.put(`${API}/api/profiles/me`, { data: { ...base, ...profile }, headers: { origin: 'http://localhost:8081' } });
   expect([200, 201]).toContain(res.status()); // 200 when a retried test meets its own earlier profile
   await page.request.get(`${API}/e2e/live/${e164(local)}`);
+  if (standard) await page.request.get(`${API}/e2e/standard/${e164(local)}`);
   return page;
 }
 

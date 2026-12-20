@@ -1,4 +1,4 @@
-import type { MatchReason, MessageFlag, PROMPTS, SearchFilters } from '@suba/shared';
+import type { MessageFlag, Plan, PROMPTS, SearchFilters } from '@suba/shared';
 import type { TFunction } from 'i18next';
 import { useFocusEffect } from 'expo-router';
 import * as React from 'react';
@@ -6,11 +6,13 @@ import * as React from 'react';
 import { api, ApiError } from './api';
 import type { Badge, Profile } from './mock';
 
-// Another member's profile as the API shows it: an age, never a birth date or phone number.
+// An ad as the API shows it: an age, never a birth date or phone number. Guests get no name or email.
 export type PublicProfile = {
   id: string;
-  displayName: string;
+  displayName: string | null;
+  contactEmail: string | null;
   age: number;
+  gender: 'woman' | 'man';
   city: string;
   abroadCountry: string | null;
   religion: string;
@@ -22,8 +24,7 @@ export type PublicProfile = {
   about: string | null;
   prompts: { prompt: (typeof PROMPTS)[number]; answer: string }[];
   badges: Badge[];
-  managedByFamily: boolean;
-  reasons?: MatchReason[];
+  featured: boolean;
 };
 
 export type Filters = Omit<SearchFilters, 'offset'>;
@@ -36,7 +37,8 @@ const tintFor = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0)
 export function toCard(p: PublicProfile, t: TFunction): Profile {
   return {
     id: p.id,
-    name: p.displayName,
+    // Guests see "Bride" or "Groom" in place of the name, like a newspaper proposal.
+    name: p.displayName ?? t(`ads.anon.${p.gender}`),
     age: p.age,
     city: p.city,
     abroad: p.abroadCountry || undefined,
@@ -51,9 +53,9 @@ export function toCard(p: PublicProfile, t: TFunction): Profile {
     family: '',
     lookingFor: '',
     badges: p.badges,
-    reasons: (p.reasons ?? []).map((r) => t(`matches.reasons.${r}`)),
+    reasons: [],
     tint: tintFor(p.id),
-    managedBy: p.managedByFamily ? t('detail.aFamilyMember') : undefined,
+    featured: p.featured,
   };
 }
 
@@ -85,12 +87,6 @@ export function useApi<T>(path: string | null) {
   return { data, error, reload: load };
 }
 
-export type InterestItem = { id: string; note: string | null; createdAt: string; profile: PublicProfile; conversationId: string | null };
-export type Inboxes = { received: InterestItem[]; sent: InterestItem[]; accepted: InterestItem[] };
-export type Connection =
-  | { state: 'none' | 'sent' }
-  | { state: 'received'; interestId: string }
-  | { state: 'connected'; conversationId: string };
 export type ChatMessage = { id: string; body: string; createdAt: string; mine: boolean; flags: MessageFlag[] };
 export type ChatSummary = {
   id: string;
@@ -98,8 +94,8 @@ export type ChatSummary = {
   last: { body: string; createdAt: string; mine: boolean } | null;
   unread: number;
 };
-export type Thread = { id: string; profile: PublicProfile | null; messages: ChatMessage[] };
-export type Counts = { interests: number; messages: number };
+export type Sharing = { mine: { photos: boolean; horoscope: boolean }; theirs: { photos: boolean; horoscope: boolean }; photos: boolean; horoscope: boolean };
+export type Thread = { id: string; profile: PublicProfile | null; sharing: Sharing; messages: ChatMessage[] };
 
 // A time for today, a date otherwise, in the member's language.
 export function shortTime(iso: string, lang: string) {
@@ -109,4 +105,4 @@ export function shortTime(iso: string, lang: string) {
     : d.toLocaleDateString(lang, { day: 'numeric', month: 'short' });
 }
 
-export type Billing = { plan: 'free' | 'gold' | 'platinum'; endsAt: string | null; features: string[]; webPayments: boolean };
+export type Billing = { plan: Plan; endsAt: string | null; chatsPerDay: number; canPost: boolean; webPayments: boolean };

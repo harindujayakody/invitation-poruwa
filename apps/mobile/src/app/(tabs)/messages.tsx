@@ -1,6 +1,8 @@
 import { LockedPhoto } from '@/components/locked-photo';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen } from '@/components/screen';
+import { SignInPrompt } from '@/components/sign-in-prompt';
+import { authClient } from '@/lib/auth';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { shortTime, toCard, useApi, type ChatSummary } from '@/lib/people';
@@ -12,7 +14,17 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 export default function MessagesScreen() {
   const { t, i18n } = useTranslation();
-  const { data, error } = useApi<ChatSummary[]>('/chats');
+  const { data: session } = authClient.useSession();
+  const { data, error } = useApi<ChatSummary[]>(session ? '/chats' : null);
+  if (!session)
+    return (
+      <Screen>
+        <Text variant="h2" className="pt-2">
+          {t('messages.title')}
+        </Text>
+        <SignInPrompt title={t('guest.messagesTitle')} body={t('guest.messagesBody')} action={t('ads.signIn')} />
+      </Screen>
+    );
   return (
     <Screen>
       <Text variant="h2" className="pt-2">

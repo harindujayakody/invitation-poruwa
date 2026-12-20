@@ -1,4 +1,4 @@
-// shortcut: fictional sample data until the API and R2 photo storage exist; replace with API calls.
+// The card shape the rows, cards and profile page draw; built from the API by toCard in lib/people.
 
 export type Badge = 'phone' | 'id' | 'education' | 'profession';
 
@@ -22,7 +22,7 @@ export type Profile = {
   reasons: string[];
   lastActive?: string | null; // null = active now; not tracked for real profiles yet
   tint: number; // index into PHOTO_TINTS for the locked-photo tile
-  managedBy?: string;
+  featured?: boolean;
 };
 
 export const PHOTO_TINTS = [

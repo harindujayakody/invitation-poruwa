@@ -6,13 +6,13 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { ConsentCheck } from '@/components/consent-check';
 import { api } from '@/lib/api';
-import { authClient } from '@/lib/auth';
+import { API_URL, authClient } from '@/lib/auth';
 import { LANGUAGES } from '@/lib/i18n';
 import { CONSENT_VERSION, otpCode, phoneNumber, toE164 } from '@suba/shared';
 import { HeartHandshake, ShieldCheck } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 
 export default function SignIn() {
@@ -23,6 +23,23 @@ export default function SignIn() {
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [agreed, setAgreed] = React.useState(false);
+  // Google shows only once the API has its OAuth keys.
+  const [google, setGoogle] = React.useState(false);
+  React.useEffect(() => {
+    fetch(`${API_URL}/api/auth-options`)
+      .then((r) => r.json())
+      .then((o) => setGoogle(!!o.google), () => undefined);
+  }, []);
+
+  async function withGoogle() {
+    if (!agreed) return setError(t('legal.agreeFirst'));
+    setBusy(true);
+    setError(null);
+    // Consent is recorded on the first profile save, which asks for it when missing.
+    const { error } = await authClient.signIn.social({ provider: 'google', callbackURL: Platform.OS === 'web' ? globalThis.location?.origin : '/' });
+    setBusy(false);
+    if (error) setError(t('auth.googleFailed'));
+  }
 
   async function sendCode() {
     const number = toE164(phone);
@@ -90,6 +107,11 @@ export default function SignIn() {
           <Button size="lg" className="h-12 rounded-full" disabled={busy} onPress={sendCode}>
             <Text>{busy ? t('auth.sending') : t('auth.sendCode')}</Text>
           </Button>
+          {google && (
+            <Button variant="outline" size="lg" className="h-12 rounded-full" disabled={busy} onPress={withGoogle}>
+              <Text>{t('auth.google')}</Text>
+            </Button>
+          )}
         </View>
       ) : (
         <Animated.View entering={FadeInRight.duration(240)} className="gap-3">

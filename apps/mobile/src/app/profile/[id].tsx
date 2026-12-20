@@ -5,14 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api, ApiError } from '@/lib/api';
-import { INTERESTS_PER_DAY } from '@suba/shared';
-import { toCard, useApi, type Connection, type PublicProfile } from '@/lib/people';
+import { authClient } from '@/lib/auth';
+import { toCard, useApi, type PublicProfile } from '@/lib/people';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, Flag, Heart, MapPin, MessageCircle, Moon, Quote, UsersRound } from 'lucide-react-native';
+import { ArrowLeft, Flag, LockKeyhole, Mail, MapPin, MessageCircle, Moon, Quote } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { Linking, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -37,12 +36,12 @@ export default function ProfileDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { data, error } = useApi<PublicProfile>(`/people/profiles/${encodeURIComponent(id)}`);
-  const link = useApi<Connection>(`/interests/with/${encodeURIComponent(id)}`);
+  const { data: session } = authClient.useSession();
+  const { data, error } = useApi<PublicProfile>(`/ads/${encodeURIComponent(id)}`);
   const [busy, setBusy] = React.useState(false);
-  const [failure, setFailure] = React.useState<string | null>(null);
+  const [failure, setFailure] = React.useState<{ text: string; plans?: boolean } | null>(null);
   const p = data ? toCard(data, t) : undefined;
-  if (!p) {
+  if (!p || !data) {
     return error ? (
       <Screen edges={['top']}>
         <Text variant="muted" className="pt-6 text-center">
@@ -52,55 +51,40 @@ export default function ProfileDetail() {
     ) : null;
   }
 
-  const state = link.data?.state;
-  const sent = state === 'sent';
-  // Sending, accepting or opening the chat, depending on where the two of us stand.
-  const act = async () => {
-    const c = link.data;
-    if (!c) return;
-    if (c.state === 'connected') return router.push(`/chat/${c.conversationId}`);
+  // Opens the chat with this ad, starting it if needed. Guests go to sign-in first.
+  const message = async () => {
+    if (!session) return router.push('/sign-in');
     setBusy(true);
     setFailure(null);
     try {
-      const r =
-        c.state === 'received'
-          ? await api<{ conversationId: string }>(`/interests/${c.interestId}/accept`, { method: 'POST' })
-          : await api<{ conversationId?: string }>('/interests', { method: 'POST', body: { profileId: id } });
-      if (r.conversationId) router.push(`/chat/${r.conversationId}`);
-      link.reload();
+      const r = await api<{ id: string }>('/chats', { method: 'POST', body: { profileId: id } });
+      router.push(`/chat/${r.id}`);
     } catch (e) {
-      setFailure(e instanceof ApiError && e.code === 'daily_limit' ? t('interests.dailyLimit', { limit: INTERESTS_PER_DAY.free }) : t('common.error'));
+      const code = e instanceof ApiError ? e.code : '';
+      if (code === 'daily_limit') setFailure({ text: t('chat.dailyLimit', { limit: Number((e as ApiError).body.limit ?? 5) }), plans: true });
+      else if (code === 'profile_not_live') setFailure({ text: t('chat.needProfile') });
+      else setFailure({ text: t('common.error') });
     } finally {
       setBusy(false);
     }
   };
-  const label =
-    state === 'connected'
-      ? t('interests.openChat')
-      : state === 'received'
-        ? t('common.acceptInterest')
-        : sent
-          ? t('common.interestSent')
-          : t('common.sendInterest');
 
   const footer = (
     <View className="gap-2 border-t border-border bg-background px-5 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
-      {!!failure && <Text className="text-center text-sm text-destructive">{failure}</Text>}
-      <Button
-        size="lg"
-        className="h-14 w-full max-w-3xl self-center rounded-full"
-        disabled={!state || sent || busy}
-        variant={sent ? 'secondary' : 'default'}
-        onPress={act}
-      >
-        {sent ? (
-          <Animated.View entering={ZoomIn.springify()}>
-            <Icon as={Check} size={20} />
-          </Animated.View>
-        ) : (
-          <Icon as={state === 'connected' ? MessageCircle : Heart} size={20} />
-        )}
-        <Text className="text-base">{label}</Text>
+      {!!failure && (
+        <Text className="text-center text-sm text-destructive">
+          {failure.text}
+          {failure.plans && (
+            <Text className="text-sm font-body-semibold text-primary underline" onPress={() => router.push('/plans')}>
+              {' '}
+              {t('plans.seePlans')}
+            </Text>
+          )}
+        </Text>
+      )}
+      <Button size="lg" className="h-14 w-full max-w-3xl self-center rounded-full" disabled={busy} onPress={message}>
+        <Icon as={session ? MessageCircle : LockKeyhole} size={20} />
+        <Text className="text-base">{session ? t('chat.message') : t('chat.signInToMessage')}</Text>
       </Button>
     </View>
   );
@@ -133,13 +117,24 @@ export default function ProfileDetail() {
           </Text>
         </View>
         <VerifiedBadges badges={p.badges} />
-        {p.managedBy && (
-          <View className="flex-row items-center gap-2 rounded-lg bg-muted p-3">
-            <Icon as={UsersRound} size={16} className="text-muted-foreground" />
-            <Text variant="muted" className="flex-1">
-              {t('detail.managedBy', { who: p.managedBy, name: p.name })}
-            </Text>
-          </View>
+        {data.contactEmail ? (
+          <Pressable
+            onPress={() => Linking.openURL(`mailto:${data.contactEmail}`)}
+            accessibilityRole="link"
+            className="min-h-11 flex-row items-center gap-2 self-start rounded-full bg-secondary px-4"
+          >
+            <Icon as={Mail} size={16} className="text-primary" />
+            <Text className="text-sm font-body-semibold text-primary">{data.contactEmail}</Text>
+          </Pressable>
+        ) : (
+          !session && (
+            <Pressable onPress={() => router.push('/sign-in')} accessibilityRole="button" className="flex-row items-center gap-2 rounded-lg bg-muted p-3">
+              <Icon as={LockKeyhole} size={16} className="text-muted-foreground" />
+              <Text variant="muted" className="flex-1">
+                {t('detail.guestHidden')}
+              </Text>
+            </Pressable>
+          )
         )}
       </View>
 
@@ -188,7 +183,7 @@ export default function ProfileDetail() {
         </Section>
       )}
 
-      <Pressable accessibilityRole="button" className="min-h-14 flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:bg-muted">
+      <View className="min-h-14 flex-row items-center gap-3 rounded-xl border border-border bg-card p-4">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-gold-soft">
           <Icon as={Moon} size={20} className="text-gold" />
         </View>
@@ -196,12 +191,14 @@ export default function ProfileDetail() {
           <Text className="font-body-medium">{t('detail.horoscope')}</Text>
           <Text variant="muted">{t('detail.horoscopeHint')}</Text>
         </View>
-      </Pressable>
+      </View>
 
-      <Pressable onPress={() => router.push(`/report/${p.id}`)} accessibilityRole="button" className="min-h-11 flex-row items-center gap-2 self-start">
-        <Icon as={Flag} size={16} className="text-destructive" />
-        <Text className="text-sm font-body-medium text-destructive">{t('detail.report')}</Text>
-      </Pressable>
+      {!!session && (
+        <Pressable onPress={() => router.push(`/report/${p.id}`)} accessibilityRole="button" className="min-h-11 flex-row items-center gap-2 self-start">
+          <Icon as={Flag} size={16} className="text-destructive" />
+          <Text className="text-sm font-body-medium text-destructive">{t('detail.report')}</Text>
+        </Pressable>
+      )}
     </Screen>
   );
 }

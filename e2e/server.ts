@@ -1,5 +1,5 @@
 // Test-only: the real API on an empty in-memory database, plus the built web app, for Playwright.
-// /e2e/* helpers read sign-in codes and fast-forward moderation. Never deployed.
+// /e2e/* helpers read sign-in codes, fast-forward moderation and grant plans. Never deployed.
 import { serve } from '@hono/node-server';
 import { eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
@@ -7,6 +7,7 @@ import { extname, join, normalize } from 'node:path';
 
 import { createApp } from '../apps/api/src/app';
 import { createAuth } from '../apps/api/src/auth';
+import { grant } from '../apps/api/src/billing';
 import { createDb } from '../apps/api/src/db';
 import { migrate } from '../apps/api/src/db/migrate';
 import { profile, user } from '../apps/api/src/db/schema';
@@ -27,6 +28,10 @@ async function helper(path: string): Promise<Response | null> {
   if (action === 'live') {
     const id = await userId(phone);
     await db.update(profile).set({ status: 'live' }).where(eq(profile.userId, id!));
+    return Response.json({ ok: true });
+  }
+  if (action === 'standard') {
+    await grant(db, { userId: (await userId(phone))!, plan: 'standard', months: 1, source: 'payhere', externalId: `e2e-${phone}-${Date.now()}` });
     return Response.json({ ok: true });
   }
   return null;

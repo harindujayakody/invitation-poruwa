@@ -10,8 +10,6 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false, animation: 'shift', tabBarPosition: wide ? 'left' : 'bottom' }}
     >
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="search" />
-      <Tabs.Screen name="interests" />
       <Tabs.Screen name="messages" />
       <Tabs.Screen name="profile" />
     </Tabs>

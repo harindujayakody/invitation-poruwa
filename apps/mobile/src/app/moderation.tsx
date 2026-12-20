@@ -67,7 +67,6 @@ function Review({ item, onDone }: { item: Item; onDone: () => void }) {
           <Text className="text-sm">{p.answer}</Text>
         </View>
       ))}
-      {item.createdBy !== item.userId && <Text variant="muted">{t('moderation.familyMade')}</Text>}
 
       <Input value={reason} onChangeText={setReason} placeholder={t('moderation.reasonPlaceholder')} accessibilityLabel={t('moderation.reason')} className="h-12 rounded-full" />
       {failed && <Text className="text-sm text-destructive">{t(`moderation.failed.${failed}`, { defaultValue: t('moderation.failed.generic') })}</Text>}
