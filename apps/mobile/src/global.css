@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Pink theme. HSL channels so Tailwind can add opacity. */
+@layer base {
+  :root {
+    --background: 340 60% 99%;
+    --foreground: 335 30% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 335 30% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 335 30% 14%;
+    --primary: 335 76% 46%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 335 85% 95%;
+    --secondary-foreground: 335 62% 30%;
+    --muted: 335 35% 96%;
+    --muted-foreground: 335 10% 40%;
+    --accent: 330 90% 96%;
+    --accent-foreground: 335 62% 30%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 335 30% 90%;
+    --input: 335 30% 86%;
+    --ring: 335 76% 46%;
+    --gold: 38 80% 34%;
+    --gold-soft: 42 90% 93%;
+    --success: 152 60% 30%;
+    --success-soft: 150 55% 93%;
+    --radius: 1rem;
+  }
+
+  .dark:root {
+    --background: 335 25% 7%;
+    --foreground: 335 20% 96%;
+    --card: 335 22% 11%;
+    --card-foreground: 335 20% 96%;
+    --popover: 335 22% 11%;
+    --popover-foreground: 335 20% 96%;
+    --primary: 335 85% 66%;
+    --primary-foreground: 335 45% 10%;
+    --secondary: 335 30% 18%;
+    --secondary-foreground: 335 70% 88%;
+    --muted: 335 20% 15%;
+    --muted-foreground: 335 12% 68%;
+    --accent: 335 30% 18%;
+    --accent-foreground: 335 70% 88%;
+    --destructive: 0 70% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 335 20% 20%;
+    --input: 335 20% 24%;
+    --ring: 335 85% 66%;
+    --gold: 42 80% 62%;
+    --gold-soft: 42 40% 16%;
+    --success: 150 50% 58%;
+    --success-soft: 150 30% 14%;
+  }
+}
