@@ -16,16 +16,16 @@ beforeAll(async () => {
 const ids = (r: { results: { id: string }[] }) => r.results.map((p) => p.id);
 
 describe('browsing ads', () => {
-  it('is open to guests, without names, emails or birth dates', async () => {
+  it('is open to guests, with first names but no last names, emails or birth dates', async () => {
     const { status, body } = await t.json('GET', '/api/ads?gender=woman');
     expect(status).toBe(200);
     // Premium first, then the newest.
     expect(ids(body)).toEqual([nimali.id, amaya.id]);
-    expect(body.results[1]).toMatchObject({ displayName: null, contactEmail: null, age: expect.any(Number), city: 'Colombo', featured: false });
+    expect(body.results[1]).toMatchObject({ displayName: 'Amaya', lastName: null, contactEmail: null, age: expect.any(Number), city: 'Colombo', featured: false, sample: false });
     expect(body.results[0].featured).toBe(true);
     expect(JSON.stringify(body)).not.toMatch(/birthDate|userId|\+9477/);
-    // Guests can't search by name.
-    expect(ids((await t.json('GET', '/api/ads?q=Amaya')).body)).toEqual([]);
+    // Guests can search first names.
+    expect(ids((await t.json('GET', '/api/ads?q=Amaya')).body)).toEqual([amaya.id]);
     expect(ids((await t.json('GET', '/api/ads?q=Nurse')).body)).toEqual([nimali.id]);
   });
 
@@ -35,7 +35,7 @@ describe('browsing ads', () => {
     expect(body.results.find((p: { id: string }) => p.id === amaya.id)).toMatchObject({ displayName: 'Amaya', contactEmail: 'amaya@example.com' });
     expect(ids(body)).not.toContain(dilani.id);
     expect((await t.json('GET', `/api/ads/${dilani.id}`, someone)).status).toBe(404);
-    expect((await t.json('GET', `/api/ads/${amaya.id}`)).body).toMatchObject({ displayName: null, city: 'Colombo' });
+    expect((await t.json('GET', `/api/ads/${amaya.id}`)).body).toMatchObject({ displayName: 'Amaya', lastName: null, city: 'Colombo' });
   });
 
   it('never shows me my own ad', async () => {

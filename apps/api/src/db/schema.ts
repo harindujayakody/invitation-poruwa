@@ -1,4 +1,4 @@
-import { GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, PAID_PLANS, PROFILE_STATUSES, PROMPTS, RELIGIONS, REPORT_REASONS } from '@suba/shared';
+import { CASTES, GENDERS, MARITAL_STATUSES, MOTHER_TONGUES, PAID_PLANS, PROFILE_STATUSES, PROMPTS, RELIGIONS, REPORT_REASONS } from '@suba/shared';
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // better-auth's core tables, plus the phone-number plugin's columns and our role.
@@ -77,6 +77,12 @@ export const profile = pgTable(
     about: text('about'),
     // Shown to signed-in members on the ad. Older profiles may not have one yet.
     contactEmail: text('contact_email'),
+    // Only signed-in members see the last name.
+    lastName: text('last_name'),
+    caste: text('caste', { enum: CASTES }),
+    showCaste: boolean('show_caste').notNull().default(false),
+    // Example ads, marked Sample on the site, that nobody can message. Removed with the samples job.
+    sample: boolean('sample').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -145,6 +151,63 @@ export const savedSearch = pgTable(
 );
 
 
+// Ads a signed-in member opened, one row a day per ad. Feeds suggestions.
+export const adView = pgTable(
+  'ad_view',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.profileId, t.day] }), index('ad_view_profile_idx').on(t.profileId, t.day)],
+);
+
+// A member's recent searches (the newest 20 are kept). Feeds suggestions.
+export const searchHistory = pgTable(
+  'search_history',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    filters: jsonb('filters').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('search_history_user_idx').on(t.userId, t.createdAt)],
+);
+
+// Ads suggested to a member. An ad is suggested to the same member only once.
+export const suggestion = pgTable(
+  'suggestion',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.profileId] }), index('suggestion_day_idx').on(t.userId, t.day)],
+);
+
+// Expo push tokens for a member's phones.
+export const pushToken = pgTable(
+  'push_token',
+  {
+    token: text('token').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    platform: text('platform', { enum: ['ios', 'android'] }).notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('push_token_user_idx').on(t.userId)],
+);
 
 // Opened when both sides accept. profileA sorts before profileB, so a pair has one conversation.
 export const conversation = pgTable(

@@ -23,6 +23,8 @@ export type Profile = {
   lastActive?: string | null; // null = active now; not tracked for real profiles yet
   tint: number; // index into PHOTO_TINTS for the locked-photo tile
   featured?: boolean;
+  sample?: boolean;
+  caste?: string;
 };
 
 export const PHOTO_TINTS = [

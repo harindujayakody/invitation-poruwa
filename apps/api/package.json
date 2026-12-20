@@ -9,7 +9,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/db/migrate.ts"
+    "db:migrate": "tsx src/db/migrate.ts",
+    "samples:add": "tsx src/jobs/samples.ts add",
+    "samples:remove": "tsx src/jobs/samples.ts remove",
+    "job:suggestions": "tsx src/jobs/suggestions.ts"
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.31",

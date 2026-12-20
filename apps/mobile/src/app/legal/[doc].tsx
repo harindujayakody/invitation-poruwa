@@ -6,7 +6,8 @@ import { ArrowLeft } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
-const DOCS = ['terms', 'rules', 'privacy'] as const;
+// Terms, rules and privacy are linked from sign-up; deletion and safety are the pages Google Play asks for.
+const DOCS = ['terms', 'rules', 'privacy', 'deletion', 'safety'] as const;
 type Doc = (typeof DOCS)[number];
 // shortcut: placeholder contact and date until the company's legal details are final; update before launch.
 export const CONTACT_EMAIL = 'privacy@suba.lk';

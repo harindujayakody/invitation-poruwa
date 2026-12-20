@@ -12,8 +12,14 @@ COPY apps/mobile apps/mobile
 # Expo bakes EXPO_PUBLIC_ values into the bundle at build time.
 ARG EXPO_PUBLIC_API_URL=https://api.suba.lk
 ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL
+# Optional: Google Analytics for the web (the Firebase web app's config JSON), and the deep-link proofs.
+ARG EXPO_PUBLIC_FIREBASE_CONFIG=
+ENV EXPO_PUBLIC_FIREBASE_CONFIG=$EXPO_PUBLIC_FIREBASE_CONFIG
+ARG ANDROID_CERT_SHA256=
+ARG APPLE_TEAM_ID=
 WORKDIR /app/apps/mobile
-RUN npx expo export -p web --output-dir /app/dist
+RUN npx expo export -p web --output-dir /app/dist && \
+    ANDROID_CERT_SHA256=$ANDROID_CERT_SHA256 APPLE_TEAM_ID=$APPLE_TEAM_ID node scripts/well-known.mjs /app/dist
 
 FROM nginx:1.27-alpine
 COPY apps/mobile/nginx.conf /etc/nginx/conf.d/default.conf

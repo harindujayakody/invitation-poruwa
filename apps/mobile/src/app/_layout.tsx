@@ -6,11 +6,13 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { NotoSansSinhala_400Regular, NotoSansSinhala_500Medium, NotoSansSinhala_700Bold } from '@expo-google-fonts/noto-sans-sinhala';
 import { NotoSansTamil_400Regular, NotoSansTamil_500Medium, NotoSansTamil_700Bold } from '@expo-google-fonts/noto-sans-tamil';
 import { Poppins_600SemiBold, Poppins_700Bold } from '@expo-google-fonts/poppins';
+import { screen } from '@/lib/analytics';
 import { authClient } from '@/lib/auth';
+import { registerForPush, useNotificationLinks } from '@/lib/notifications';
 import { NAV_THEME } from '@/lib/theme';
 import { PortalHost } from '@rn-primitives/portal';
 import { useFonts } from 'expo-font';
-import { Stack, ThemeProvider } from 'expo-router';
+import { Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
@@ -23,6 +25,13 @@ export default function RootLayout() {
   const { colorScheme } = useColorScheme();
   const scheme = colorScheme === 'dark' ? 'dark' : 'light';
   const { data: session, isPending } = authClient.useSession();
+  const path = usePathname();
+  const userId = session?.user.id;
+  useNotificationLinks();
+  React.useEffect(() => screen(path), [path]);
+  React.useEffect(() => {
+    if (userId) void registerForPush();
+  }, [userId]);
   const [loaded, error] = useFonts({
     Poppins_600SemiBold,
     Poppins_700Bold,

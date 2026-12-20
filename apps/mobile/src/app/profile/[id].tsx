@@ -1,3 +1,4 @@
+import { AdTag } from '@/components/ad-tag';
 import { LockedPhoto } from '@/components/locked-photo';
 import { Screen } from '@/components/screen';
 import { VerifiedBadges } from '@/components/verified-badges';
@@ -5,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api, ApiError } from '@/lib/api';
+import { track } from '@/lib/analytics';
 import { authClient } from '@/lib/auth';
 import { toCard, useApi, type PublicProfile } from '@/lib/people';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -58,6 +60,7 @@ export default function ProfileDetail() {
     setFailure(null);
     try {
       const r = await api<{ id: string }>('/chats', { method: 'POST', body: { profileId: id } });
+      track('chat_start');
       router.push(`/chat/${r.id}`);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
@@ -82,10 +85,16 @@ export default function ProfileDetail() {
           )}
         </Text>
       )}
-      <Button size="lg" className="h-14 w-full max-w-3xl self-center rounded-full" disabled={busy} onPress={message}>
-        <Icon as={session ? MessageCircle : LockKeyhole} size={20} />
-        <Text className="text-base">{session ? t('chat.message') : t('chat.signInToMessage')}</Text>
-      </Button>
+      {data.sample ? (
+        <Text variant="muted" className="text-center">
+          {t('ads.sampleNote')}
+        </Text>
+      ) : (
+        <Button size="lg" className="h-14 w-full max-w-3xl self-center rounded-full" disabled={busy} onPress={message}>
+          <Icon as={session ? MessageCircle : LockKeyhole} size={20} />
+          <Text className="text-base">{session ? t('chat.message') : t('chat.signInToMessage')}</Text>
+        </Button>
+      )}
     </View>
   );
 
@@ -117,6 +126,7 @@ export default function ProfileDetail() {
           </Text>
         </View>
         <VerifiedBadges badges={p.badges} />
+        <AdTag profile={p} />
         {data.contactEmail ? (
           <Pressable
             onPress={() => Linking.openURL(`mailto:${data.contactEmail}`)}
@@ -168,6 +178,7 @@ export default function ProfileDetail() {
           <Fact label={t('detail.maritalStatus')} value={p.maritalStatus} />
           {!!p.education && <Fact label={t('detail.education')} value={p.education} />}
           {!!p.profession && <Fact label={t('detail.profession')} value={p.profession} />}
+          {!!p.caste && <Fact label={t('setup.caste')} value={p.caste} />}
         </View>
       </Section>
 

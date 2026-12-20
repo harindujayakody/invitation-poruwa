@@ -24,6 +24,21 @@ export const MARITAL_STATUSES = ['never_married', 'divorced', 'widowed', 'separa
 export const RELIGIONS = ['buddhist', 'hindu', 'christian', 'catholic', 'muslim', 'other', 'none'] as const;
 export const MOTHER_TONGUES = ['sinhala', 'tamil', 'english', 'other'] as const;
 export const PROFILE_STATUSES = ['draft', 'in_review', 'live', 'paused', 'closed', 'suspended'] as const;
+// Popular Sri Lankan castes. Optional, and shown on an ad only when its owner chooses.
+export const CASTES = [
+  'govigama',
+  'karava',
+  'salagama',
+  'durava',
+  'bathgama',
+  'wahumpura',
+  'navandanna',
+  'hena',
+  'berava',
+  'vellalar',
+  'karaiyar',
+  'other',
+] as const;
 export const PROMPTS = ['perfect_sunday', 'i_value', 'family_is', 'looking_for', 'fun_fact'] as const;
 
 // Members must be 18+; the ID check confirms this later.
@@ -33,7 +48,9 @@ const adultBirthDate = z.iso.date().refine((d) => {
 }, 'Members must be 18 or older');
 
 export const profileInput = z.object({
+  // First name: everyone sees it. The last name is for signed-in members only.
   displayName: z.string().trim().min(2).max(40),
+  lastName: z.string().trim().max(40).nullish(),
   gender: z.enum(GENDERS),
   birthDate: adultBirthDate,
   city: z.string().trim().min(2).max(60),
@@ -47,6 +64,8 @@ export const profileInput = z.object({
   about: z.string().trim().max(1000).nullish(),
   // Shown to signed-in members on the ad, so they can write directly.
   contactEmail: z.string().trim().toLowerCase().email().max(120),
+  caste: z.enum(CASTES).nullish(),
+  showCaste: z.boolean().default(false),
   prompts: z
     .array(z.object({ prompt: z.enum(PROMPTS), answer: z.string().trim().min(1).max(300) }))
     .max(5)
@@ -67,6 +86,8 @@ export const searchFilters = z.object({
   religion: list(RELIGIONS),
   motherTongue: list(MOTHER_TONGUES),
   maritalStatus: list(MARITAL_STATUSES),
+  // Matches only ads whose owners chose to show their caste.
+  caste: list(CASTES),
   city: z.string().trim().max(60).optional(),
   abroad: z.enum(['yes', 'no']).optional(),
   offset: z.coerce.number().int().min(0).max(10_000).default(0),
@@ -81,6 +102,10 @@ export const savedSearchInput = z.object({
 export const startChatInput = z.object({ profileId: z.string().min(1).max(64) });
 // Photos and horoscope are shown in a chat only once both sides share them.
 export const shareInput = z.object({ photos: z.boolean().optional(), horoscope: z.boolean().optional() });
+export const pushTokenInput = z.object({
+  token: z.string().trim().min(10).max(200),
+  platform: z.enum(['ios', 'android']),
+});
 export const messageInput = z.object({ body: z.string().trim().min(1).max(2000) });
 
 export const REPORT_REASONS = ['fake', 'scam', 'harassment', 'inappropriate', 'already_married', 'other'] as const;
@@ -123,5 +148,6 @@ export const checkoutInput = z.object({
 });
 
 // Bump when the terms or privacy policy change in a way members must accept again.
-export const CONSENT_VERSION = 1;
+// 2: caste, suggestions, analytics and notifications.
+export const CONSENT_VERSION = 2;
 export const consentInput = z.object({ version: z.literal(CONSENT_VERSION) });

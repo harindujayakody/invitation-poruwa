@@ -41,3 +41,7 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase config files (given to EAS as file environment variables)
+google-services.json
+GoogleService-Info.plist

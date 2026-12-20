@@ -12,7 +12,10 @@
       "bundleIdentifier": "lk.suba.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "associatedDomains": [
+        "applinks:suba.lk"
+      ]
     },
     "android": {
       "package": "lk.suba.app",
@@ -26,6 +29,43 @@
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "suba.lk",
+              "pathPrefix": "/profile"
+            },
+            {
+              "scheme": "https",
+              "host": "suba.lk",
+              "pathPrefix": "/chat"
+            },
+            {
+              "scheme": "https",
+              "host": "suba.lk",
+              "pathPrefix": "/plans"
+            },
+            {
+              "scheme": "https",
+              "host": "suba.lk",
+              "pathPrefix": "/legal"
+            },
+            {
+              "scheme": "https",
+              "host": "suba.lk",
+              "pathPrefix": "/messages"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {
@@ -44,7 +84,13 @@
         }
       ],
       "expo-localization",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#C2185B"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
