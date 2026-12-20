@@ -38,3 +38,25 @@ describe('phone sign-in', () => {
     expect((await app.request('/api/me')).status).toBe(401);
   });
 });
+
+describe('test number', () => {
+  it('signs in with the fixed code and sends no SMS; other numbers still get random codes', async () => {
+    process.env.TEST_PHONE_NUMBER = '+94712345678';
+    process.env.TEST_OTP = '123456';
+    try {
+      const t2 = await makeApp();
+      expect((await t2.call('POST', '/api/auth/phone-number/send-otp', { phoneNumber: '+94712345678' })).status).toBe(200);
+      expect(t2.sent.has('+94712345678')).toBe(false);
+      expect((await t2.call('POST', '/api/auth/phone-number/verify', { phoneNumber: '+94712345678', code: '123456' })).status).toBe(200);
+
+      await t2.call('POST', '/api/auth/phone-number/send-otp', { phoneNumber: '+94712345679' });
+      expect(t2.sent.get('+94712345679')).toMatch(/^\d{6}$/);
+      if (t2.sent.get('+94712345679') !== '123456') {
+        expect((await t2.call('POST', '/api/auth/phone-number/verify', { phoneNumber: '+94712345679', code: '123456' })).status).toBe(400);
+      }
+    } finally {
+      delete process.env.TEST_PHONE_NUMBER;
+      delete process.env.TEST_OTP;
+    }
+  });
+});
