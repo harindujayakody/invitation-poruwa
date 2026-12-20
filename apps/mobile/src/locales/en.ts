@@ -263,6 +263,12 @@ const en = {
     photosWaiting: 'Waiting for {{name}} to share photos.',
     photosClosed: 'Photos stay hidden until you both share.',
   },
+  account: {
+    guestTitle: 'Welcome to suba.lk',
+    guestBody: 'Sign in with your phone number to message, save searches and post your ad.',
+    newMember: 'New member',
+    open: 'Your profile, {{name}}',
+  },
   menu: { open: 'Open menu', close: 'Close menu' },
   tabs: {
     browse: 'Browse',

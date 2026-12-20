@@ -34,7 +34,7 @@ export type Filters = Omit<SearchFilters, 'offset'>;
 export type SavedSearch = { id: string; name: string; filters: Filters };
 
 // The same tile colour for a person every time.
-const tintFor = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
+export const tintFor = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
 
 // Turns an API profile into the shape the existing cards and rows draw, in the member's language.
 export function toCard(p: PublicProfile, t: TFunction): Profile {
