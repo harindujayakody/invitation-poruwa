@@ -19,7 +19,12 @@ export function Segmented<T extends string>({
   const [width, setWidth] = React.useState(0);
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const segment = width / options.length;
+  // Layout lives inside the animated style too: Android keeps only the animated style on an Animated.View.
   const pill = useAnimatedStyle(() => ({
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
     width: segment,
     transform: [{ translateX: withTiming(index * segment, { duration: 220 }) }],
   }));
@@ -29,7 +34,12 @@ export function Segmented<T extends string>({
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width - 8)}
       accessibilityRole="tablist"
     >
-      {width > 0 && <Animated.View className="absolute bottom-1 left-1 top-1 rounded-full bg-card shadow-sm shadow-black/10" style={pill} />}
+      {/* Animated views take only an animated style; their classes go on a plain child. */}
+      {width > 0 && (
+        <Animated.View style={pill}>
+          <View className="flex-1 rounded-full bg-card shadow-sm shadow-black/10" />
+        </Animated.View>
+      )}
       {options.map((o) => {
         const active = o.value === value;
         return (

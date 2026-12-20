@@ -101,8 +101,17 @@ function Drawer({ open, onClose, onClosed }: { open: boolean; onClose: () => voi
       }),
     );
   }, [open, progress, onClosed]);
-  const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateX: (progress.get() - 1) * PANEL }] }));
+  // Layout lives inside the animated styles: Android keeps only the animated style on an Animated.View.
+  const backdrop = useAnimatedStyle(() => ({ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: progress.get() }));
+  const panel = useAnimatedStyle(() => ({
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: PANEL,
+    maxWidth: '85%',
+    transform: [{ translateX: (progress.get() - 1) * PANEL }],
+  }));
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const current = tabOf(path);
@@ -115,13 +124,12 @@ function Drawer({ open, onClose, onClosed }: { open: boolean; onClose: () => voi
 
   return (
     <View className="absolute inset-0 z-50" accessibilityViewIsModal pointerEvents={open ? 'auto' : 'none'}>
-      <Animated.View style={backdrop} className="absolute inset-0 bg-black/40">
-        <Pressable className="flex-1" onPress={onClose} accessibilityRole="button" accessibilityLabel={t('menu.close')} />
+      {/* Animated views take only an animated style; their classes go on a plain child. */}
+      <Animated.View style={backdrop}>
+        <Pressable className="flex-1 bg-black/40" onPress={onClose} accessibilityRole="button" accessibilityLabel={t('menu.close')} />
       </Animated.View>
-      <Animated.View
-        className="absolute bottom-0 left-0 top-0 max-w-[85%] gap-1 bg-card px-3 shadow-2xl"
-        style={[{ width: PANEL, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }, panel]}
-      >
+      <Animated.View style={panel}>
+        <View className="flex-1 gap-1 bg-card px-3 shadow-2xl" style={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }}>
         <View className="mb-4 flex-row items-center justify-between pl-4">
           <Text className="text-2xl font-heading-bold text-primary">suba.lk</Text>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('menu.close')} className="h-11 w-11 items-center justify-center rounded-full active:bg-muted">
@@ -139,6 +147,7 @@ function Drawer({ open, onClose, onClosed }: { open: boolean; onClose: () => voi
         <Item icon={FileText} label={t('legal.titles.privacy')} active={path === '/legal/privacy'} onPress={() => go('/legal/privacy')} />
         <View className="flex-1" />
         <AccountCard onNavigate={onClose} />
+        </View>
       </Animated.View>
     </View>
   );
