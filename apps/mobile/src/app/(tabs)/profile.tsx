@@ -7,8 +7,11 @@ import { Icon } from '@/components/ui/icon';
 import { Progress } from '@/components/ui/progress';
 import { Text } from '@/components/ui/text';
 import { LANGUAGES } from '@/lib/i18n';
-import { ME } from '@/lib/mock';
+import { api } from '@/lib/api';
+import { ageFrom, useMyProfile } from '@/lib/profile';
+import { router } from 'expo-router';
 import { BadgeCheck, ChevronRight, Crown, Eye, EyeOff, LifeBuoy, LogOut, PauseCircle, Pencil, UsersRound, type LucideIcon } from 'lucide-react-native';
+import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
@@ -31,6 +34,101 @@ function Group({ children }: { children: React.ReactNode }) {
   return <View className="overflow-hidden rounded-xl border border-border bg-card">{children}</View>;
 }
 
+function MyProfileCard() {
+  const { t } = useTranslation();
+  const { data, error, reload } = useMyProfile();
+  const [busy, setBusy] = React.useState(false);
+  const act = (path: string) => async () => {
+    setBusy(true);
+    await api(path, { method: 'POST' }).catch(() => undefined);
+    setBusy(false);
+    reload();
+  };
+
+  if (error) return <Text variant="muted">{t('setup.loadFailed')}</Text>;
+  if (!data) return <View className="h-64 rounded-xl bg-muted" />;
+
+  if (data.pending) {
+    const p = data.pending;
+    return (
+      <View className="gap-4 rounded-xl border border-primary/30 bg-secondary p-5">
+        <Text variant="h3">{t('setup.pendingTitle', { name: p.displayName })}</Text>
+        <Text className="text-secondary-foreground">{t('setup.pendingHint')}</Text>
+        <Text variant="muted">
+          {t('common.years', { count: ageFrom(p.birthDate) })} · {p.city}
+          {p.profession ? ` · ${p.profession}` : ''}
+        </Text>
+        <Button className="h-12 rounded-full" disabled={busy} onPress={act(`/profiles/pending/${p.id}/confirm`)}>
+          <Text>{t('setup.confirm')}</Text>
+        </Button>
+        <Button variant="ghost" disabled={busy} onPress={act(`/profiles/pending/${p.id}/decline`)}>
+          <Text className="text-destructive">{t('setup.decline')}</Text>
+        </Button>
+      </View>
+    );
+  }
+
+  const me = data.profile;
+  if (!me) {
+    return (
+      <View className="items-center gap-3 rounded-xl border border-dashed border-primary/40 bg-card p-6">
+        <Text variant="h3">{t('setup.empty')}</Text>
+        <Text variant="muted" className="text-center">
+          {t('setup.emptyHint')}
+        </Text>
+        <Button className="h-12 w-full rounded-full" onPress={() => router.push('/profile-edit')}>
+          <Icon as={Pencil} size={16} />
+          <Text>{t('setup.start')}</Text>
+        </Button>
+      </View>
+    );
+  }
+
+  // Rough completeness: the optional fields and prompts a member can still add.
+  const optional = [me.education, me.profession, me.heightCm, me.about].filter(Boolean).length;
+  const completion = Math.min(100, 40 + optional * 10 + me.prompts.length * 4);
+  return (
+    <View className="items-center gap-4 rounded-xl border border-border bg-card p-6">
+      <View>
+        <LockedPhoto name={me.displayName} tint={0} size="md" locked={false} className="h-28 w-28 rounded-full" />
+        {me.status === 'live' && (
+          <View className="absolute bottom-1 right-1 h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-gold-soft">
+            <Icon as={BadgeCheck} size={16} className="text-gold" />
+          </View>
+        )}
+      </View>
+      <View className="items-center gap-1">
+        <Text variant="h3">{me.displayName}</Text>
+        <Text variant="muted">
+          {t('common.years', { count: ageFrom(me.birthDate) })}
+          {me.profession ? ` · ${me.profession}` : ''} · {me.city}
+        </Text>
+        <View className="mt-1 rounded-full bg-muted px-3 py-1">
+          <Text className="text-xs font-body-medium">{t(`setup.status.${me.status}`)}</Text>
+        </View>
+      </View>
+      <View className="w-full gap-2">
+        <Text className="text-sm font-body-medium">{t('profile.complete', { percent: completion })}</Text>
+        <Progress value={completion} className="h-2" />
+      </View>
+      <View className="w-full flex-row gap-2">
+        <Button className="h-12 flex-1 rounded-full" onPress={() => router.push('/profile-edit')}>
+          <Icon as={Pencil} size={16} />
+          <Text>{t('profile.edit')}</Text>
+        </Button>
+        <Button variant="outline" size="icon" className="h-12 w-12 rounded-full" accessibilityLabel={t('profile.preview')}>
+          <Icon as={Eye} size={20} />
+        </Button>
+      </View>
+      {me.status === 'draft' && (
+        <Button variant="secondary" className="h-12 w-full rounded-full" disabled={busy} onPress={act('/profiles/me/submit')}>
+          <Text>{t('setup.submit')}</Text>
+        </Button>
+      )}
+    </View>
+  );
+}
+
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
   return (
@@ -39,36 +137,7 @@ export default function ProfileScreen() {
         {t('profile.title')}
       </Text>
 
-      <View className="items-center gap-4 rounded-xl border border-border bg-card p-6">
-        <View>
-          <LockedPhoto name={ME.name} tint={ME.tint} size="md" locked={false} className="h-28 w-28 rounded-full" />
-          <View className="absolute bottom-1 right-1 h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-gold-soft">
-            <Icon as={BadgeCheck} size={16} className="text-gold" />
-          </View>
-        </View>
-        <View className="items-center gap-1">
-          <Text variant="h3">{ME.fullName}</Text>
-          <Text variant="muted">
-            {t('common.years', { count: ME.age })} · {ME.profession} · {ME.city}
-          </Text>
-        </View>
-        <View className="w-full gap-2">
-          <View className="flex-row justify-between">
-            <Text className="text-sm font-body-medium">{t('profile.complete', { percent: ME.completion })}</Text>
-          </View>
-          <Progress value={ME.completion} className="h-2" />
-          <Text variant="muted">{t('profile.completeHint')}</Text>
-        </View>
-        <View className="w-full flex-row gap-2">
-          <Button className="h-12 flex-1 rounded-full">
-            <Icon as={Pencil} size={16} />
-            <Text>{t('profile.edit')}</Text>
-          </Button>
-          <Button variant="outline" size="icon" className="h-12 w-12 rounded-full" accessibilityLabel={t('profile.preview')}>
-            <Icon as={Eye} size={20} />
-          </Button>
-        </View>
-      </View>
+      <MyProfileCard />
 
       <View className="gap-2">
         <Text variant="label">{t('profile.language')}</Text>
@@ -84,7 +153,7 @@ export default function ProfileScreen() {
         <View className="mx-4 h-px bg-border" />
         <Row icon={EyeOff} title={t('profile.privacy')} hint={t('profile.privacyHint')} />
         <View className="mx-4 h-px bg-border" />
-        <Row icon={UsersRound} title={t('profile.family')} hint={t('profile.familyHint')} />
+        <Row icon={UsersRound} title={t('profile.family')} hint={t('profile.familyHint')} onPress={() => router.push('/profile-edit?mode=family')} />
       </Group>
 
       <Group>

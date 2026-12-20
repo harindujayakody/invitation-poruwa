@@ -1,28 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { createApp } from '../src/app';
-import { createAuth } from '../src/auth';
-import { createDb } from '../src/db';
-import { migrate } from '../src/db/migrate';
+import { makeApp } from './helpers';
 
-const sent = new Map<string, string>();
-let app: ReturnType<typeof createApp>;
+let t: Awaited<ReturnType<typeof makeApp>>;
+beforeAll(async () => (t = await makeApp()));
 
-beforeAll(async () => {
-  const db = createDb('');
-  await migrate(db, '');
-  app = createApp(createAuth(db, async (phone, code) => void sent.set(phone, code)));
-});
-
-const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-  app.request(path, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost:8081', ...headers }, body: JSON.stringify(body) });
-
-async function signIn(phone: string) {
-  expect((await post('/api/auth/phone-number/send-otp', { phoneNumber: phone })).status).toBe(200);
-  const res = await post('/api/auth/phone-number/verify', { phoneNumber: phone, code: sent.get(phone) });
-  expect(res.status).toBe(200);
-  return res.headers.get('set-cookie')!.split(';')[0];
-}
+const post = (path: string, body: unknown) => t.call('POST', path, body);
+const signIn = (phone: string) => t.signIn(phone);
+const sent = { get: (p: string) => t.sent.get(p) };
+const app = { request: (path: string, init?: { headers?: Record<string, string> }) => t.app.request(path, init) };
 
 describe('phone sign-in', () => {
   it('rejects a malformed number', async () => {

@@ -2,13 +2,16 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 
 import type { Auth } from './auth';
+import type { Db } from './db';
+import { profileRoutes } from './profiles';
 
-export function createApp(auth: Auth) {
+export function createApp(auth: Auth, db: Db) {
   const app = new Hono<{ Variables: { user: Auth['$Infer']['Session']['user'] | null } }>();
 
   app.use(
     '/api/*',
     cors({
+      allowMethods: ['GET', 'POST', 'PUT', 'DELETE'],
       origin: (origin) => (['http://localhost:8081', ...(process.env.TRUSTED_ORIGINS?.split(',') ?? [])].includes(origin) ? origin : null),
       credentials: true,
     }),
@@ -28,6 +31,8 @@ export function createApp(auth: Auth) {
     if (!user) return c.json({ error: 'unauthorized' }, 401);
     return c.json({ id: user.id, phoneNumber: (user as { phoneNumber?: string }).phoneNumber, role: user.role });
   });
+
+  app.route('/api/profiles', profileRoutes(db));
 
   return app;
 }
