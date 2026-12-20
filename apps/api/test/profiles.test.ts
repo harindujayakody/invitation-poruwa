@@ -42,7 +42,7 @@ describe('own profile', () => {
     await t.call('PUT', '/api/profiles/me', base, a);
     const b = await t.signIn('+94771000004');
     const seen = await (await t.call('GET', '/api/profiles/me', undefined, b)).json();
-    expect(seen).toEqual({ profile: null, pending: null });
+    expect(seen).toEqual({ profile: null, pending: null, review: null, kyc: null });
     expect(await (await t.call('GET', '/api/profiles/managed', undefined, b)).json()).toEqual([]);
   });
 
@@ -70,7 +70,7 @@ describe('family mode', () => {
     // Someone else can't confirm it.
     const stranger = await t.signIn('+94772000003');
     expect((await t.call('POST', `/api/profiles/pending/${id}/confirm`, undefined, stranger)).status).toBe(404);
-    expect(await (await t.call('GET', '/api/profiles/me', undefined, stranger)).json()).toEqual({ profile: null, pending: null });
+    expect(await (await t.call('GET', '/api/profiles/me', undefined, stranger)).json()).toEqual({ profile: null, pending: null, review: null, kyc: null });
 
     // The person sees it waiting, and can't make a second profile meanwhile.
     const nethmi = await t.signIn('+94772000002');

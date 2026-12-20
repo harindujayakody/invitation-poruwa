@@ -101,3 +101,37 @@ export const profilePrompt = pgTable(
   },
   (t) => [primaryKey({ columns: [t.profileId, t.prompt] })],
 );
+
+// Result of an ID + selfie check by the KYC provider. Never the ID images themselves.
+export const kycCheck = pgTable(
+  'kyc_check',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    reference: text('reference').notNull(),
+    result: text('result', { enum: ['passed', 'failed'] }).notNull(),
+    checkedAt: timestamp('checked_at').notNull().defaultNow(),
+  },
+  (t) => [index('kyc_check_user_idx').on(t.userId)],
+);
+
+// Every moderator decision on a profile, kept as the audit trail.
+export const moderationItem = pgTable(
+  'moderation_item',
+  {
+    id: text('id').primaryKey(),
+    profileId: text('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    moderatorId: text('moderator_id')
+      .notNull()
+      .references(() => user.id),
+    decision: text('decision', { enum: ['approved', 'rejected'] }).notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('moderation_item_profile_idx').on(t.profileId)],
+);

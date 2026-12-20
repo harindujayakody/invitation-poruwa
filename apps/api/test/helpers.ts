@@ -25,5 +25,5 @@ export async function makeApp() {
     return res.headers.get('set-cookie')!.split(';')[0];
   }
 
-  return { app, sent, call, signIn };
+  return { app, db, sent, call, signIn };
 }

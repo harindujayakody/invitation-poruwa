@@ -5,7 +5,12 @@ import * as React from 'react';
 import { api } from './api';
 
 export type MyProfile = ProfileInput & { id: string; status: string; confirmedAt: string | null; createdBy: string };
-type Me = { profile: MyProfile | null; pending: MyProfile | null };
+type Me = {
+  profile: MyProfile | null;
+  pending: MyProfile | null;
+  review: { decision: 'approved' | 'rejected'; reason: string | null } | null;
+  kyc: 'passed' | 'failed' | null;
+};
 
 export function ageFrom(birthDate: string) {
   return Math.floor((Date.now() - new Date(birthDate).getTime()) / (365.25 * 24 * 3600 * 1000));
