@@ -1,9 +1,10 @@
 import { familyProfileInput, profileInput, type ProfileInput } from '@suba/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 
 import type { Db } from './db';
-import { profile, profilePrompt } from './db/schema';
+import { moderationItem, profile, profilePrompt } from './db/schema';
+import { kycStatus } from './moderation';
 
 type Me = { id: string; phoneNumber?: string | null };
 type Env = { Variables: { user: Me | null } };
@@ -44,7 +45,21 @@ export function profileRoutes(db: Db) {
           .from(profile)
           .where(and(eq(profile.subjectPhone, me.phoneNumber), isNull(profile.userId)))
       : [];
-    return c.json({ profile: own ? await withPrompts(own) : null, pending: pending ? await withPrompts(pending) : null });
+    // The last moderator decision, so a member sees why a profile came back to draft.
+    const [review] = own
+      ? await db
+          .select({ decision: moderationItem.decision, reason: moderationItem.reason, at: moderationItem.createdAt })
+          .from(moderationItem)
+          .where(eq(moderationItem.profileId, own.id))
+          .orderBy(desc(moderationItem.createdAt))
+          .limit(1)
+      : [];
+    return c.json({
+      profile: own ? await withPrompts(own) : null,
+      pending: pending ? await withPrompts(pending) : null,
+      review: review ?? null,
+      kyc: await kycStatus(db, me.id),
+    });
   });
 
   // Create or update my own profile.

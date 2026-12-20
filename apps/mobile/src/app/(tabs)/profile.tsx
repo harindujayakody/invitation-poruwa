@@ -10,7 +10,7 @@ import { LANGUAGES } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { ageFrom, useMyProfile } from '@/lib/profile';
 import { router } from 'expo-router';
-import { BadgeCheck, ChevronRight, Crown, Eye, EyeOff, LifeBuoy, LogOut, PauseCircle, Pencil, UsersRound, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, ChevronRight, Crown, Eye, EyeOff, IdCard, LifeBuoy, LogOut, PauseCircle, Pencil, ShieldCheck, UsersRound, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -120,6 +120,31 @@ function MyProfileCard() {
           <Icon as={Eye} size={20} />
         </Button>
       </View>
+      {me.status === 'draft' && data.review?.decision === 'rejected' && (
+        <View className="w-full gap-1 rounded-lg bg-destructive/10 p-3">
+          <Text className="font-body-medium text-destructive">{t('setup.rejected')}</Text>
+          <Text className="text-sm">{data.review.reason}</Text>
+        </View>
+      )}
+      {data.kyc === 'passed' ? (
+        <View className="flex-row items-center gap-1 rounded-full bg-gold-soft px-3 py-1">
+          <Icon as={BadgeCheck} size={16} className="text-gold" />
+          <Text className="text-xs font-body-medium text-gold">{t('setup.idVerified')}</Text>
+        </View>
+      ) : (
+        <View className="w-full flex-row items-center gap-3 rounded-lg bg-muted p-3">
+          <Icon as={IdCard} size={20} className="text-muted-foreground" />
+          <Text variant="muted" className="flex-1">
+            {t('setup.idNeeded')}
+          </Text>
+          {/* Stand-in until the KYC provider is chosen; the API refuses it in production. */}
+          {__DEV__ && (
+            <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onPress={act('/kyc/dev-pass')}>
+              <Text>{t('setup.devVerify')}</Text>
+            </Button>
+          )}
+        </View>
+      )}
       {me.status === 'draft' && (
         <Button variant="secondary" className="h-12 w-full rounded-full" disabled={busy} onPress={act('/profiles/me/submit')}>
           <Text>{t('setup.submit')}</Text>
@@ -131,6 +156,8 @@ function MyProfileCard() {
 
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
+  const { data: session } = authClient.useSession();
+  const role = (session?.user as { role?: string } | undefined)?.role;
   return (
     <Screen>
       <Text variant="h2" className="pt-2">
@@ -155,6 +182,12 @@ export default function ProfileScreen() {
         <View className="mx-4 h-px bg-border" />
         <Row icon={UsersRound} title={t('profile.family')} hint={t('profile.familyHint')} onPress={() => router.push('/profile-edit?mode=family')} />
       </Group>
+
+      {(role === 'moderator' || role === 'admin') && (
+        <Group>
+          <Row icon={ShieldCheck} title={t('moderation.title')} hint={t('moderation.rowHint')} onPress={() => router.push('/moderation')} />
+        </Group>
+      )}
 
       <Group>
         <Row icon={PauseCircle} title={t('profile.pause')} />
