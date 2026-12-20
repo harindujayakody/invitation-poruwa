@@ -5,11 +5,10 @@ import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { router, usePathname } from 'expo-router';
-import type { BottomTabBarProps } from 'expo-router/tabs';
 import { MessageCircle, Search, UserRound, type LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Keyboard, Pressable, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -118,30 +117,6 @@ function BottomItem({ name, focused, onPress, badge }: ItemProps) {
   );
 }
 
-// Bottom navigation on phones. On tablets and desktop the root layout shows SideNav instead.
-export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
-  const insets = useSafeAreaInsets();
-  const { data: session } = authClient.useSession();
-  const unread = useUnread(state.index, !!session);
-  return (
-    <View
-      className="flex-row border-t border-border bg-card px-2 pt-1.5 shadow-lg shadow-primary/10"
-      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
-      accessibilityRole="tablist"
-    >
-      {state.routes.map((route, i) => (
-        <BottomItem
-          key={route.key}
-          name={route.name}
-          focused={state.index === i}
-          onPress={() => state.index !== i && navigateToTab(route.key)}
-          badge={route.name === 'messages' ? unread : 0}
-        />
-      ))}
-    </View>
-  );
-}
-
 export const TAB_PATHS = { index: '/', messages: '/messages', profile: '/profile' } as const;
 
 // Which tab a page belongs to, so the sidebar stays highlighted on inner pages (an ad counts as Browse).
@@ -175,6 +150,43 @@ export function SideNav() {
       ))}
       <View className="flex-1" />
       <AccountCard />
+    </View>
+  );
+}
+
+// Bottom navigation on phones, kept by the root layout on every page like SideNav on wide screens.
+// Hidden while typing, and in a chat thread, where the message box sits at the bottom.
+export function BottomNav() {
+  const insets = useSafeAreaInsets();
+  const path = usePathname();
+  const { data: session } = authClient.useSession();
+  const unread = useUnread(path, !!session);
+  const current = tabOf(path);
+  const [typing, setTyping] = React.useState(false);
+  React.useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  if (typing || path.startsWith('/chat/')) return null;
+  return (
+    <View
+      className="flex-row border-t border-border bg-card px-2 pt-1.5 shadow-lg shadow-primary/10"
+      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+      accessibilityRole="tablist"
+    >
+      {(Object.keys(TAB_PATHS) as (keyof typeof TAB_PATHS)[]).map((name) => (
+        <BottomItem
+          key={name}
+          name={name}
+          focused={current === name}
+          onPress={() => path !== TAB_PATHS[name] && router.navigate(TAB_PATHS[name])}
+          badge={name === 'messages' ? unread : 0}
+        />
+      ))}
     </View>
   );
 }

@@ -11,7 +11,7 @@ import { authClient } from '@/lib/auth';
 import { registerForPush, useNotificationLinks } from '@/lib/notifications';
 import { NAV_THEME } from '@/lib/theme';
 import { MenuProvider } from '@/components/mobile-menu';
-import { SideNav } from '@/components/tab-bar';
+import { BottomNav, SideNav } from '@/components/tab-bar';
 import { PortalHost } from '@rn-primitives/portal';
 import { useFonts } from 'expo-font';
 import { Stack, ThemeProvider, usePathname } from 'expo-router';
@@ -84,6 +84,7 @@ export default function RootLayout() {
         </Stack>
         </View>
         </View>
+        {!wide && <BottomNav />}
         </MenuProvider>
         <PortalHost />
       </ThemeProvider>
