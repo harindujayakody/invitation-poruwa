@@ -5,10 +5,12 @@ import { fileURLToPath } from 'node:url';
 import type { Db } from './index';
 
 const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
+// Own journal table: suba-db also holds the old invitation app's tables and its drizzle journal.
+const config = { migrationsFolder, migrationsTable: '__suba_api_migrations' };
 
 export async function migrate(db: Db, url = process.env.DATABASE_URL) {
-  if (url) await migratePostgres(db, { migrationsFolder });
-  else await migratePglite(db as never, { migrationsFolder });
+  if (url) await migratePostgres(db, config);
+  else await migratePglite(db as never, config);
 }
 
 // `npm run db:migrate` runs this file directly.
