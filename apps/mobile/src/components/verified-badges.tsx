@@ -11,6 +11,8 @@ const ICONS: Record<Badge, LucideIcon> = { phone: Phone, id: IdCard, education: 
 // Soft gold is reserved for verification, nowhere else.
 export function VerifiedBadges({ badges, compact = false }: { badges: Badge[]; compact?: boolean }) {
   const { t } = useTranslation();
+  // Nothing verified (sample ads): show nothing rather than "Verified · 0/4".
+  if (!badges.length) return null;
   if (compact) {
     const fully = badges.includes('id');
     return (
