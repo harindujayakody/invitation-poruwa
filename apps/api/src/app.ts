@@ -1,0 +1,33 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+
+import type { Auth } from './auth';
+
+export function createApp(auth: Auth) {
+  const app = new Hono<{ Variables: { user: Auth['$Infer']['Session']['user'] | null } }>();
+
+  app.use(
+    '/api/*',
+    cors({
+      origin: (origin) => (['http://localhost:8081', ...(process.env.TRUSTED_ORIGINS?.split(',') ?? [])].includes(origin) ? origin : null),
+      credentials: true,
+    }),
+  );
+
+  app.get('/health', (c) => c.json({ ok: true }));
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+
+  app.use('/api/*', async (c, next) => {
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    c.set('user', session?.user ?? null);
+    await next();
+  });
+
+  app.get('/api/me', (c) => {
+    const user = c.get('user');
+    if (!user) return c.json({ error: 'unauthorized' }, 401);
+    return c.json({ id: user.id, phoneNumber: (user as { phoneNumber?: string }).phoneNumber, role: user.role });
+  });
+
+  return app;
+}

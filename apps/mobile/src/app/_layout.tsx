@@ -6,6 +6,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { NotoSansSinhala_400Regular, NotoSansSinhala_500Medium, NotoSansSinhala_700Bold } from '@expo-google-fonts/noto-sans-sinhala';
 import { NotoSansTamil_400Regular, NotoSansTamil_500Medium, NotoSansTamil_700Bold } from '@expo-google-fonts/noto-sans-tamil';
 import { Poppins_600SemiBold, Poppins_700Bold } from '@expo-google-fonts/poppins';
+import { authClient } from '@/lib/auth';
 import { NAV_THEME } from '@/lib/theme';
 import { PortalHost } from '@rn-primitives/portal';
 import { useFonts } from 'expo-font';
@@ -21,6 +22,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const { colorScheme } = useColorScheme();
   const scheme = colorScheme === 'dark' ? 'dark' : 'light';
+  const { data: session, isPending } = authClient.useSession();
   const [loaded, error] = useFonts({
     Poppins_600SemiBold,
     Poppins_700Bold,
@@ -36,10 +38,10 @@ export default function RootLayout() {
   });
 
   React.useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
+    if ((loaded || error) && !isPending) SplashScreen.hideAsync();
+  }, [loaded, error, isPending]);
 
-  if (!loaded && !error) return null;
+  if ((!loaded && !error) || isPending) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -47,9 +49,14 @@ export default function RootLayout() {
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         {/* Global push transition for every stack page; pages also fade up on enter (see Screen). */}
         <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right', gestureEnabled: true }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="profile/[id]" />
-          <Stack.Screen name="chat/[id]" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Protected guard={!!session}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="profile/[id]" />
+            <Stack.Screen name="chat/[id]" options={{ animation: 'slide_from_bottom' }} />
+          </Stack.Protected>
+          <Stack.Protected guard={!session}>
+            <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
+          </Stack.Protected>
         </Stack>
         <PortalHost />
       </ThemeProvider>

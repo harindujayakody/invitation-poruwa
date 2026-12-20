@@ -2,6 +2,23 @@ import type { Messages } from './en';
 
 // Draft Sinhala copy: needs a review by a native speaker before release.
 const si: Messages = {
+  auth: {
+    tagline: 'ශ්‍රී ලාංකිකයන්ට සහ ඔවුන්ගේ පවුල්වලට තහවුරු කළ විවාහ සහකරු සෙවීම.',
+    phoneTitle: 'ඔබේ ජංගම දුරකථන අංකය',
+    phoneHint: 'අපි ඉලක්කම් 6ක කේතයක් SMS මගින් එවන්නෙමු. විදේශ අංකවලට රටේ කේතය අවශ්‍යයි, උදා. +44.',
+    sendCode: 'කේතය එවන්න',
+    sending: 'එවමින්…',
+    codeTitle: 'කේතය ඇතුළත් කරන්න',
+    codeHint: '{{phone}} වෙත එව්වා. විනාඩි 5ක් වලංගුයි.',
+    verify: 'ඉදිරියට',
+    checking: 'පරීක්ෂා කරමින්…',
+    changeNumber: 'වෙනත් අංකයක් භාවිතා කරන්න',
+    badPhone: 'අංකය පරීක්ෂා කරන්න. 07X XXX XXXX ලෙස, හෝ විදේශ අංකවලට +රටේ කේතය සමඟ.',
+    sendFailed: 'කේතය එවීමට නොහැකි විය. මිනිත්තුවකින් නැවත උත්සාහ කරන්න.',
+    badCode: 'ඉලක්කම් 6ක කේතය ඇතුළත් කරන්න.',
+    wrongCode: 'එම කේතය වැරදියි. පරීක්ෂා කරන්න, නැතහොත් අලුත් එකක් ඉල්ලන්න.',
+    privacy: 'ඔබේ අංකය කිසිදා වෙනත් සාමාජිකයන්ට පෙන්වන්නේ නැත.',
+  },
   tabs: {
     home: 'මුල් පිටුව',
     search: 'සොයන්න',
