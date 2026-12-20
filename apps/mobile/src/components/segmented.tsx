@@ -29,7 +29,12 @@ export function Segmented<T extends string>({
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width - 8)}
       accessibilityRole="tablist"
     >
-      {width > 0 && <Animated.View className="absolute bottom-1 left-1 top-1 rounded-full bg-card shadow-sm shadow-black/10" style={pill} />}
+      {/* Animated style only here; the classes go on the child, since Android drops classes on an animated view. */}
+      {width > 0 && (
+        <Animated.View style={[{ position: 'absolute', top: 4, bottom: 4, left: 4 }, pill]}>
+          <View className="flex-1 rounded-full bg-card shadow-sm shadow-black/10" />
+        </Animated.View>
+      )}
       {options.map((o) => {
         const active = o.value === value;
         return (

@@ -71,7 +71,10 @@ function NativeIndicator({ value, className }: IndicatorProps) {
 
   return (
     <ProgressPrimitive.Indicator asChild>
-      <Animated.View style={indicator} className={cn('bg-foreground h-full', className)} />
+      {/* Classes on the child: Android drops them on an animated view that also has an animated style. */}
+      <Animated.View style={[{ height: '100%' }, indicator]}>
+        <View className={cn('bg-foreground h-full', className)} />
+      </Animated.View>
     </ProgressPrimitive.Indicator>
   );
 }
