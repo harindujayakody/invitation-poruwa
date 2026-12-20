@@ -57,6 +57,8 @@ export default function RootLayout() {
             <Stack.Screen name="moderation" />
             <Stack.Screen name="report/[id]" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="blocked" />
+            <Stack.Screen name="plans" />
+            <Stack.Screen name="viewers" />
           </Stack.Protected>
           <Stack.Protected guard={!session}>
             <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />

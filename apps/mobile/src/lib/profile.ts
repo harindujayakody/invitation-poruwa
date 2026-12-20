@@ -4,7 +4,14 @@ import * as React from 'react';
 
 import { api } from './api';
 
-export type MyProfile = ProfileInput & { id: string; status: string; confirmedAt: string | null; createdBy: string };
+export type MyProfile = ProfileInput & {
+  id: string;
+  status: string;
+  confirmedAt: string | null;
+  createdBy: string;
+  incognito?: boolean;
+  boostedUntil?: string | null;
+};
 type Me = {
   profile: MyProfile | null;
   pending: MyProfile | null;

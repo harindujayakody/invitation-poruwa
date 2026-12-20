@@ -1,10 +1,11 @@
-import { savedSearchInput, searchFilters, type SearchFilters } from '@suba/shared';
+import { ADVANCED_FILTERS, hasFeature, savedSearchInput, searchFilters, type SearchFilters } from '@suba/shared';
 import { and, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 
 import type { Db } from './db';
-import { block, dailyMatch, profile, profilePrompt, savedSearch } from './db/schema';
+import { planOf } from './billing';
+import { block, dailyMatch, interest, profile, profilePrompt, profileView, savedSearch } from './db/schema';
 import { ageOn, slDay } from './matching';
 
 type P = typeof profile.$inferSelect;
@@ -43,6 +44,12 @@ export async function toPublic(db: Db, rows: P[]) {
 export const notBlocked = (meId: string, other: AnyColumn = profile.id) =>
   sql`not exists (select 1 from ${block} where (${block.blockerId} = ${meId} and ${block.blockedId} = ${other}) or (${block.blockerId} = ${other} and ${block.blockedId} = ${meId}))`;
 
+// An incognito profile shows only to people it sent an interest to.
+const visibleTo = (meId: string) =>
+  or(eq(profile.incognito, false), sql`exists (select 1 from ${interest} where ${interest.fromProfileId} = ${profile.id} and ${interest.toProfileId} = ${meId})`);
+
+const VIEWS_SHOWN_DAYS = 30;
+
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 // YYYY-MM-DD of the day someone turned (or turns) `years` old, counted back from `day`.
@@ -53,7 +60,7 @@ function yearsBefore(day: string, years: number) {
 
 export function conditions(me: P, f: Omit<SearchFilters, 'offset'>) {
   const today = slDay();
-  const where: (SQL | undefined)[] = [eq(profile.status, 'live'), isNotNull(profile.userId), ne(profile.id, me.id), ne(profile.gender, me.gender), notBlocked(me.id)];
+  const where: (SQL | undefined)[] = [eq(profile.status, 'live'), isNotNull(profile.userId), ne(profile.id, me.id), ne(profile.gender, me.gender), notBlocked(me.id), visibleTo(me.id)];
   if (f.q) {
     const q = `%${escapeLike(f.q)}%`;
     where.push(or(ilike(profile.displayName, q), ilike(profile.profession, q), ilike(profile.city, q)));
@@ -89,11 +96,16 @@ export function peopleRoutes(db: Db) {
     const parsed = searchFilters.safeParse(c.req.query());
     if (!parsed.success) return c.json({ error: 'invalid', issues: parsed.error.issues }, 400);
     const { offset, ...f } = parsed.data;
+    if (ADVANCED_FILTERS.some((k) => f[k] !== undefined && f[k]?.length !== 0)) {
+      const { plan } = await planOf(db, c.get('user')!.id);
+      if (!hasFeature(plan, 'advanced_filters')) return c.json({ error: 'plan_required', feature: 'advanced_filters' }, 402);
+    }
     const rows = await db
       .select()
       .from(profile)
       .where(conditions(c.get('me'), f))
-      .orderBy(desc(profile.updatedAt), profile.id)
+      // Boosted profiles first, then the most recently updated.
+      .orderBy(sql`case when ${profile.boostedUntil} > now() then 0 else 1 end`, desc(profile.updatedAt), profile.id)
       .limit(PAGE + 1)
       .offset(offset);
     return c.json({ results: await toPublic(db, rows.slice(0, PAGE)), nextOffset: rows.length > PAGE ? offset + PAGE : null });
@@ -105,7 +117,31 @@ export function peopleRoutes(db: Db) {
       .from(profile)
       .where(and(eq(profile.id, c.req.param('id')), conditions(c.get('me'), {})));
     if (!row) return c.json({ error: 'not_found' }, 404);
+    const me = c.get('me');
+    // Incognito members browse without leaving a visit behind.
+    if (!me.incognito) {
+      await db
+        .insert(profileView)
+        .values({ viewerProfileId: me.id, profileId: row.id })
+        .onConflictDoUpdate({ target: [profileView.viewerProfileId, profileView.profileId], set: { viewedAt: new Date() } });
+    }
     return c.json((await toPublic(db, [row]))[0]);
+  });
+
+  // Who opened my profile in the last 30 days. Free members see how many; Gold and Platinum see who.
+  app.get('/viewers', async (c) => {
+    const me = c.get('me');
+    const since = new Date(Date.now() - VIEWS_SHOWN_DAYS * 86_400_000);
+    const rows = await db
+      .select({ p: profile, viewedAt: profileView.viewedAt })
+      .from(profileView)
+      .innerJoin(profile, eq(profile.id, profileView.viewerProfileId))
+      .where(and(eq(profileView.profileId, me.id), gt(profileView.viewedAt, since), eq(profile.status, 'live'), notBlocked(me.id)))
+      .orderBy(desc(profileView.viewedAt));
+    const { plan } = await planOf(db, c.get('user')!.id);
+    if (!hasFeature(plan, 'viewers')) return c.json({ count: rows.length, viewers: [], locked: true });
+    const people = await toPublic(db, rows.map((r) => r.p));
+    return c.json({ count: rows.length, viewers: people.map((p, i) => ({ ...p, viewedAt: rows[i].viewedAt })), locked: false });
   });
 
   // The latest day's suggestions for me, dropping any that stopped being live since.

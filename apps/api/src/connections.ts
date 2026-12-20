@@ -1,12 +1,12 @@
-import { interestInput, messageInput, scamFlags } from '@suba/shared';
+import { INTERESTS_PER_DAY, interestInput, messageInput, scamFlags } from '@suba/shared';
 import { and, count, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 
+import { planOf } from './billing';
 import type { Db } from './db';
 import { conversation, interest, message, profile } from './db/schema';
 import { conditions, liveViewer, notBlocked, toPublic, type Env } from './people';
 
-const SENT_PER_DAY = 20;
 const THREAD = 200;
 
 // A pair has one conversation, stored with the smaller id first.
@@ -126,7 +126,8 @@ export function interestRoutes(db: Db) {
       .select({ n: count() })
       .from(interest)
       .where(and(eq(interest.fromProfileId, me.id), gt(interest.createdAt, new Date(Date.now() - 86_400_000))));
-    if (n >= SENT_PER_DAY) return c.json({ error: 'daily_limit' }, 429);
+    const { plan } = await planOf(db, me.userId!);
+    if (n >= INTERESTS_PER_DAY[plan]) return c.json({ error: 'daily_limit', plan, limit: INTERESTS_PER_DAY[plan] }, 429);
 
     const inserted = await db
       .insert(interest)

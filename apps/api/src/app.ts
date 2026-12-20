@@ -5,6 +5,7 @@ import { cors } from 'hono/cors';
 import type { Auth } from './auth';
 import type { Db } from './db';
 import { profile, user } from './db/schema';
+import { billingRoutes } from './billing';
 import { chatRoutes, interestRoutes } from './connections';
 import { kycRoutes, moderationRoutes } from './moderation';
 import { peopleRoutes } from './people';
@@ -60,6 +61,7 @@ export function createApp(auth: Auth, db: Db) {
   app.route('/api/chats', chatRoutes(db));
   app.route('/api/reports', reportRoutes(db));
   app.route('/api/blocks', blockRoutes(db));
+  app.route('/api/billing', billingRoutes(db));
 
   return app;
 }

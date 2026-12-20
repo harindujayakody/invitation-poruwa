@@ -108,3 +108,5 @@ export function shortTime(iso: string, lang: string) {
     ? d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' })
     : d.toLocaleDateString(lang, { day: 'numeric', month: 'short' });
 }
+
+export type Billing = { plan: 'free' | 'gold' | 'platinum'; endsAt: string | null; features: string[]; webPayments: boolean };
