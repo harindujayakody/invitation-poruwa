@@ -10,9 +10,6 @@ import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -27,8 +24,6 @@ export const TABS: Record<string, { icon: LucideIcon; label: string }> = {
   profile: { icon: UserRound, label: 'tabs.profile' },
 };
 
-const spring = { damping: 18, stiffness: 240 };
-
 // Unread messages, refreshed on every tab switch and each minute. Zero for guests and until the profile is live.
 function useUnread(refreshKey: string | number, signedIn: boolean) {
   const [unread, setUnread] = React.useState(0);
@@ -42,99 +37,106 @@ function useUnread(refreshKey: string | number, signedIn: boolean) {
   return signedIn ? unread : 0;
 }
 
-function TabItem({
-  routeKey,
-  name,
-  focused,
-  onPress,
-  vertical,
-  badge,
-}: {
-  routeKey: string;
-  name: string;
-  focused: boolean;
-  onPress: () => void;
-  vertical: boolean;
-  badge: number;
-}) {
-  const { t } = useTranslation();
-  const tab = TABS[name];
-  const bounce = useSharedValue(1);
-  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: bounce.get() }] }));
-
-  React.useEffect(() => {
-    // Little pop when a tab becomes active.
-    if (focused) bounce.set(withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, { damping: 8, stiffness: 260 })));
-  }, [focused, bounce]);
-
-  if (!tab) return null;
-  const label = t(tab.label);
-  const showLabel = vertical || focused;
-
+function Badge({ count, className }: { count: number; className?: string }) {
   return (
-    <Animated.View layout={LinearTransition.springify().damping(spring.damping).stiffness(spring.stiffness)} className={cn(!vertical && (focused ? 'flex-[2.2]' : 'flex-1'))}>
-      <Pressable
-        key={routeKey}
-        onPress={onPress}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: focused }}
-        accessibilityLabel={label}
-        className={cn(
-          'min-h-12 flex-row items-center gap-2 rounded-full',
-          vertical ? 'px-4 py-3' : 'justify-center px-3',
-          focused ? 'bg-secondary' : 'active:bg-muted'
-        )}
-      >
-        <Animated.View style={iconStyle}>
-          <Icon as={tab.icon} size={24} strokeWidth={focused ? 2.1 : 1.75} className={focused ? 'text-primary' : 'text-muted-foreground'} />
-          {badge > 0 && !focused && (
-            <View className="absolute -right-1.5 -top-1 h-4 min-w-4 items-center justify-center rounded-full border-2 border-card bg-primary px-0.5">
-              <Text className="text-[9px] font-body-semibold text-primary-foreground" style={{ lineHeight: 11 }}>
-                {badge > 99 ? '99+' : badge}
-              </Text>
-            </View>
-          )}
-        </Animated.View>
-        {showLabel && (
-          <Animated.View entering={FadeIn.duration(180).delay(60)} exiting={FadeOut.duration(100)} className="shrink">
-            <Text numberOfLines={1} className={cn('text-sm font-body-semibold', focused ? 'text-primary' : 'text-muted-foreground')}>
-              {label}
-            </Text>
-          </Animated.View>
-        )}
-        {vertical && badge > 0 && (
-          <View className="ml-auto h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5">
-            <Text className="text-xs font-body-semibold text-primary-foreground">{badge > 99 ? '99+' : badge}</Text>
-          </View>
-        )}
-      </Pressable>
-    </Animated.View>
+    <View className={cn('h-4 min-w-4 items-center justify-center rounded-full border-2 border-card bg-primary px-0.5', className)}>
+      <Text className="text-[9px] font-body-semibold text-primary-foreground" style={{ lineHeight: 11 }}>
+        {count > 99 ? '99+' : count}
+      </Text>
+    </View>
   );
 }
 
-// Floating pill bar on phones. On tablets and desktop the root layout shows SideNav instead.
+// Little pop on the icon when its tab becomes active.
+function usePop(focused: boolean) {
+  const scale = useSharedValue(1);
+  React.useEffect(() => {
+    if (focused) scale.set(withSequence(withTiming(0.82, { duration: 90 }), withSpring(1, { damping: 8, stiffness: 260 })));
+  }, [focused, scale]);
+  return useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+}
+
+type ItemProps = { name: string; focused: boolean; onPress: () => void; badge: number };
+
+// One row of the side rail on tablets and desktop.
+function SideItem({ name, focused, onPress, badge }: ItemProps) {
+  const { t } = useTranslation();
+  const iconStyle = usePop(focused);
+  const tab = TABS[name];
+  if (!tab) return null;
+  const label = t(tab.label);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={label}
+      className={cn('min-h-12 flex-row items-center gap-2 rounded-full px-4 py-3', focused ? 'bg-secondary' : 'active:bg-muted')}
+    >
+      <Animated.View style={iconStyle}>
+        <Icon as={tab.icon} size={22} strokeWidth={focused ? 2.1 : 1.75} className={focused ? 'text-primary' : 'text-muted-foreground'} />
+      </Animated.View>
+      <Text numberOfLines={1} className={cn('shrink text-sm font-body-semibold', focused ? 'text-primary' : 'text-muted-foreground')}>
+        {label}
+      </Text>
+      {badge > 0 && (
+        <View className="ml-auto h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5">
+          <Text className="text-xs font-body-semibold text-primary-foreground">{badge > 99 ? '99+' : badge}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+// One slot of the phone bottom bar: icon in a pill that fills in when active, label underneath.
+function BottomItem({ name, focused, onPress, badge }: ItemProps) {
+  const { t } = useTranslation();
+  const iconStyle = usePop(focused);
+  const tab = TABS[name];
+  if (!tab) return null;
+  const label = t(tab.label);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={badge > 0 ? `${label}, ${badge}` : label}
+      className="flex-1 items-center gap-1 py-1.5"
+    >
+      <View className="h-8 w-16 items-center justify-center">
+        {focused && <View className="absolute inset-0 rounded-full bg-secondary" />}
+        <Animated.View style={iconStyle}>
+          <Icon as={tab.icon} size={22} strokeWidth={focused ? 2.1 : 1.75} className={focused ? 'text-primary' : 'text-muted-foreground'} />
+          {badge > 0 && <Badge count={badge} className="absolute -right-2 -top-1" />}
+        </Animated.View>
+      </View>
+      <Text numberOfLines={1} className={cn('text-[11px]', focused ? 'font-body-semibold text-primary' : 'font-body-medium text-muted-foreground')}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+// Bottom navigation on phones. On tablets and desktop the root layout shows SideNav instead.
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { data: session } = authClient.useSession();
   const unread = useUnread(state.index, !!session);
   return (
-    <View className="bg-background px-4 pt-2" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
-      <View
-        className="flex-row items-center gap-1 rounded-full border border-border bg-card p-1.5 shadow-lg shadow-primary/15"
-        accessibilityRole="tablist"
-      >
-        {state.routes.map((route, i) => (
-          <TabItem
-            key={route.key}
-            routeKey={route.key}
-            name={route.name}
-            focused={state.index === i}
-            onPress={() => state.index !== i && navigateToTab(route.key)}
-            vertical={false}
-            badge={route.name === 'messages' ? unread : 0}
-          />
-        ))}
-      </View>
+    <View
+      className="flex-row border-t border-border bg-card px-2 pt-1.5 shadow-lg shadow-primary/10"
+      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+      accessibilityRole="tablist"
+    >
+      {state.routes.map((route, i) => (
+        <BottomItem
+          key={route.key}
+          name={route.name}
+          focused={state.index === i}
+          onPress={() => state.index !== i && navigateToTab(route.key)}
+          badge={route.name === 'messages' ? unread : 0}
+        />
+      ))}
     </View>
   );
 }
@@ -162,13 +164,11 @@ export function SideNav() {
         <Text className="text-2xl font-heading-bold text-primary">suba.lk</Text>
       </Pressable>
       {(Object.keys(TAB_PATHS) as (keyof typeof TAB_PATHS)[]).map((name) => (
-        <TabItem
+        <SideItem
           key={name}
-          routeKey={name}
           name={name}
           focused={current === name}
           onPress={() => path !== TAB_PATHS[name] && router.navigate(TAB_PATHS[name])}
-          vertical
           badge={name === 'messages' ? unread : 0}
         />
       ))}
